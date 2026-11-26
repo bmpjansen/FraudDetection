@@ -2,11 +2,163 @@
 
 {% block title %}FraudDetection · Answers{% endblock %}
 
+{% block body_class %}answer-page{% endblock %}
+
+{# The answer view has no big orange header, just a thin strip (see the mockups) #}
+{% block header %}<div class="app-strip"></div>{% endblock %}
+
+{% block main_class %}answer-view{% endblock %}
+
 {% block content %}
-    <h1 class="page-title">Answers</h1>
-    <div class="card placeholder-card">
-        <p>The new answer view comes in the next step.</p>
-        <p>Meanwhile the <a href="/old">old viewer</a> still works.</p>
-        <p><a class="pill-button" href="/">‹ Back to assignments</a></p>
-    </div>
+    <!-- Top: what is being looked at, and which student answer -->
+    <section class="av-top">
+        <a class="av-back icon-button" href="/" title="Back to the loaded assignments">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="visually-hidden">Back</span>
+        </a>
+
+        <div class="av-title">
+            <h1 id="av-title" class="av-title-name">Loading…</h1>
+            <p class="av-course"><span id="av-course"></span><span id="av-scope" class="av-scope"></span></p>
+        </div>
+
+        <div class="av-edit-info" aria-live="polite">
+            <div class="av-largest">Largest edit: <b id="av-largest">–</b></div>
+            <div class="av-edit-tab">
+                <div>Edit distance:</div>
+                <div class="av-edit-value"><b id="av-edit">–</b><span id="av-max" class="max-badge" hidden>MAX</span></div>
+            </div>
+        </div>
+
+        <!-- Student navigation: answers of the scope, sorted by largest edit (↑/↓) -->
+        <div class="av-students">
+            <div class="av-students-label">Student answer (sorted by largest edit):</div>
+            <div class="av-students-nav">
+                <span id="av-other-flagged" class="flag-badge av-other-flagged" hidden>Another answer by this student was flagged</span>
+                <button id="av-student-prev" class="nav-chevron" type="button" disabled title="Previous student answer (↑)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="visually-hidden">Previous student answer</span>
+                </button>
+                <span class="av-counter">
+                    <button id="av-student-index" class="av-counter-box av-student-index" type="button" disabled
+                            title="Show the list of all student answers" aria-haspopup="dialog">–</button>
+                    / <span id="av-student-count">–</span>
+                </span>
+                <button id="av-student-next" class="nav-chevron" type="button" disabled title="Next student answer (↓)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="visually-hidden">Next student answer</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Middle: the two snapshots -->
+    <section class="av-body">
+        <div class="av-toolbar">
+            <div id="av-question" class="av-question"></div>
+            <div class="av-gap" title="Time between the two snapshots">
+                <svg class="av-gap-arrow" viewBox="0 0 140 14" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M2 11 Q70 -2 134 7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+                    <path d="M126 2.5 L135 7.5 L126 11" fill="none" stroke="currentColor" stroke-width="1.3"/>
+                </svg>
+                <span id="av-gap"></span>
+            </div>
+            <div class="av-options">
+                <label for="av-html">HTML:</label>
+                <select id="av-html" class="av-select" title="How to show the HTML of the answers">
+                    <option value="Strip" title="Tags removed (what the edit distance is computed on)">Strip</option>
+                    <option value="Keep" title="HTML rendered as Ans shows it">Keep</option>
+                    <option value="Show" title="Tags shown as text">Show</option>
+                </select>
+                <button id="av-highlight" class="highlight-toggle" type="button" aria-pressed="false">
+                    <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 4h6M9 20h6M12 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <rect x="4.5" y="8" width="15" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/>
+                    </svg>
+                    <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 4h6M9 20h6M12 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <span class="visually-hidden">Highlight copied phrases</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="av-panes">
+            <div class="av-pane-wrap">
+                <div id="av-time-left" class="av-time"></div>
+                <div id="av-pane-left" class="av-pane"></div>
+            </div>
+            <div class="av-pane-wrap">
+                <div id="av-time-right" class="av-time"></div>
+                <div id="av-pane-right" class="av-pane"></div>
+            </div>
+        </div>
+
+        <p id="av-status" class="status-message av-status" hidden></p>
+
+        <!-- Bottom: snapshot navigation -->
+        <div class="av-controls">
+            <div class="av-snapshot-nav">
+                <button id="av-jump" class="pill-button av-jump" type="button" title="Show the snapshot with the largest edit">Jump to largest edit</button>
+                <button id="av-first" class="round-button small" type="button" title="First snapshot">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M17 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="visually-hidden">First snapshot</span>
+                </button>
+                <button id="av-prev" class="round-button" type="button" title="Previous snapshot (←)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="visually-hidden">Previous snapshot</span>
+                </button>
+                <span class="av-counter">
+                    <input id="av-snapshot" class="av-snapshot-input" type="number" min="1" value="1"
+                           aria-label="Snapshot number" title="Snapshot number (Enter to go)">
+                    / <span id="av-snapshot-count">–</span>
+                </span>
+                <button id="av-next" class="round-button" type="button" title="Next snapshot (→)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="visually-hidden">Next snapshot</span>
+                </button>
+                <button id="av-last" class="round-button small" type="button" title="Last snapshot">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M7 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="visually-hidden">Last snapshot</span>
+                </button>
+            </div>
+            <div class="av-controls-right">
+                <!-- Flagging: step 6 of the plan -->
+                <button class="pill-button flag-button" type="button" disabled title="Flagging comes in a later step">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4.5L17 13H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                    Flag possible fraud
+                </button>
+                <a id="av-to-ans" class="pill-button" href="#" target="_blank" rel="noopener" title="Open this student's result in Ans">
+                    To ANS
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- Bar chart of the edit distances: step 5 of the plan -->
+        <div class="av-chart-placeholder" aria-hidden="true"></div>
+    </section>
+
+    <!-- Pop-up with all student answers of the scope; click one to open it -->
+    <dialog id="student-dialog" class="dialog student-dialog" aria-labelledby="student-dialog-title">
+        <div class="sl-header">
+            <button id="student-dialog-close" class="icon-button sl-close" type="button" title="Close (Esc)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                <span class="visually-hidden">Close</span>
+            </button>
+            <h2 id="student-dialog-title" class="dialog-title">Student answers (sorted by largest edit)</h2>
+        </div>
+        <div class="sl-columns" aria-hidden="true">
+            <span>Nr.</span><span>Student answer</span><span>Largest edit</span>
+        </div>
+        <ol id="student-list" class="sl-list"></ol>
+    </dialog>
+{% endblock %}
+
+{% block scripts %}
+    <script src="/static/javascript/answers.js"></script>
 {% endblock %}

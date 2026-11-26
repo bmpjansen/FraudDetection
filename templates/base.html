@@ -7,7 +7,8 @@
     <link rel="stylesheet" href="/static/css/app.css">
     {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
+    {% block header %}
     <header class="app-header">
         <a class="brand" href="/" title="Back to the loaded assignments">
             <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true">
@@ -29,8 +30,9 @@
             <span class="visually-hidden">Settings</span>
         </button>
     </header>
+    {% endblock %}
 
-    <main class="page">
+    <main class="{% block main_class %}page{% endblock %}">
         {% block content %}{% endblock %}
     </main>
 

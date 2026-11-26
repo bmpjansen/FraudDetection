@@ -29,7 +29,7 @@ def landing():
 
 @dv_routes.route("/answers")
 def answers_view():
-    # Placeholder until the new answer view exists (step 3 of the frontend plan)
+    # The answer view; it loads its data from the JSON API (see api.py and static/javascript/answers.js)
     return render_template("answers.html")
 
 

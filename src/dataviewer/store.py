@@ -1,0 +1,550 @@
+"""
+Read-only access to the retrieved responses and computed edit distances.
+
+Unlike `responses.py`, this module keeps no "current answer" or HTML mode: every function takes
+everything it needs as arguments. The only state is a cache of what was read from disk, which
+`clear_cache()` drops (called by /api/reload).
+
+Directory layout (see ans_response_fetcher.py):
+    <response_dir>/<assignment>/<exercise>/<question>/<response>.pickle   snapshot history
+    <response_dir>/<assignment>/meta.json                                 added time + course
+    <response_dir>/<assignment>[/<exercise>[/<question>]]/name.txt        "<name> (<year> <code>) [<id>]"
+    <results_dir>/<assignment>/<exercise>/<question>/<response>.pickle    factorization + edit distances
+
+Naming: an Ans assignment contains exercises ("questions" in the UI), which contain
+questions ("subquestions" in the UI).
+"""
+import html
+import json
+import logging
+import os
+import pickle
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import Lock
+
+from bs4 import BeautifulSoup
+
+logger = logging.getLogger(__name__)
+
+META_FILE = "meta.json"
+NAME_FILE = "name.txt"
+
+HTML_MODES = ("Strip", "Keep", "Show")
+
+_response_dir: Path | None = None
+_results_dir: Path | None = None
+
+_lock = Lock()
+# assignment id -> list of answer summaries (see _load_answers)
+_answers_cache: dict[int, list[dict]] = {}
+
+
+def init(response_dir: Path, results_dir: Path):
+    global _response_dir, _results_dir
+    _response_dir = Path(response_dir)
+    _results_dir = Path(results_dir)
+    clear_cache()
+
+
+def clear_cache():
+    with _lock:
+        _answers_cache.clear()
+
+
+# ----------------------------------------------------------------------------------------------
+# Names and metadata
+# ----------------------------------------------------------------------------------------------
+
+# name.txt is written as  name + suffix + " [" + id + "]",  where suffix is " (<year> <code>)",
+# " (<year>)" or the literal "[YEAR]" when the course could not be fetched.
+_ID_SUFFIX = re.compile(r"\s*\[\d+\]\s*$")
+_COURSE_SUFFIX = re.compile(r"\s*\((?P<year>[^\s()]+)(?: (?P<code>[^()]*))?\)\s*$")
+_UNKNOWN_YEAR_SUFFIX = re.compile(r"\s*\[YEAR\]\s*$")
+
+
+def parse_name_file(text: str) -> tuple[str, str | None, str | None]:
+    """
+    Split the contents of a name.txt into (clean name, year, course code).
+    """
+    text = _ID_SUFFIX.sub("", text.strip())
+
+    match = _COURSE_SUFFIX.search(text)
+    if match:
+        return text[:match.start()].strip(), match.group("year"), match.group("code")
+
+    return _UNKNOWN_YEAR_SUFFIX.sub("", text).strip(), None, None
+
+
+def _read_name(directory: Path, fallback: str) -> tuple[str, str | None, str | None]:
+    path = directory / NAME_FILE
+    if path.exists():
+        try:
+            name, year, code = parse_name_file(path.read_text(encoding="utf-8", errors="replace"))
+            if name:
+                return name, year, code
+        except OSError as e:
+            logger.warning(f"Could not read {path}: {e}")
+    return fallback, None, None
+
+
+def _folder_created_at(directory: Path) -> datetime:
+    """
+    Best guess of when a folder was created, for assignments retrieved before meta.json existed.
+    On Windows st_ctime is the creation time; elsewhere it is the last metadata change.
+    """
+    st = directory.stat()
+    ts = getattr(st, "st_birthtime", None) or st.st_ctime
+    return datetime.fromtimestamp(ts, tz=timezone.utc)
+
+
+def read_meta(assignment_dir: Path) -> dict:
+    path = assignment_dir / META_FILE
+    if path.exists():
+        try:
+            with open(path, "r", encoding="utf-8") as file:
+                data = json.load(file)
+            if isinstance(data, dict):
+                return data
+        except (OSError, ValueError) as e:
+            logger.warning(f"Could not read {path}: {e}")
+    return {}
+
+
+def write_meta(assignment_dir: Path, **fields) -> dict:
+    """
+    Merge `fields` into the assignment's meta.json (keys with value None are ignored).
+    `added_at` is only written if it is not there yet, so re-fetching keeps the original time.
+    """
+    os.makedirs(assignment_dir, exist_ok=True)
+    meta = read_meta(assignment_dir)
+
+    for key, value in fields.items():
+        if value is None:
+            continue
+        if key == "added_at" and meta.get("added_at"):
+            continue
+        meta[key] = value
+
+    tmp = assignment_dir / (META_FILE + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as file:
+        json.dump(meta, file, indent=2, ensure_ascii=False)
+    os.replace(tmp, assignment_dir / META_FILE)
+    return meta
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _assignment_info(assignment_dir: Path, assignment_id: int) -> dict:
+    meta = read_meta(assignment_dir)
+    name, year, code = _read_name(assignment_dir, str(assignment_id))
+
+    added_at = meta.get("added_at")
+    added_at_estimated = False
+    if not added_at:
+        added_at = _folder_created_at(assignment_dir).isoformat(timespec="seconds")
+        added_at_estimated = True
+
+    course = {
+        "id": meta.get("course_id"),
+        "name": meta.get("course_name"),
+        "code": meta.get("course_code") or code,
+        "year": meta.get("course_year") or year,
+    }
+
+    return {
+        "id": assignment_id,
+        "name": meta.get("assignment_name") or name,
+        "added_at": added_at,
+        "added_at_estimated": added_at_estimated,
+        "course": course,
+    }
+
+
+def _course_key(course: dict) -> str:
+    # Code + year first, so assignments retrieved before meta.json existed (which only know the
+    # code and year from name.txt) end up in the same group as newer ones of the same course.
+    if course.get("code"):
+        return f"code:{course['code']}|{course.get('year')}"
+    if course.get("id") is not None:
+        return f"id:{course['id']}"
+    if course.get("year"):
+        return f"year:{course['year']}"
+    return "unknown"
+
+
+def _int_dirs(directory: Path) -> list[tuple[int, Path]]:
+    out = []
+    if not directory.is_dir():
+        return out
+    for child in directory.iterdir():
+        if child.is_dir() and child.name.isdigit():
+            out.append((int(child.name), child))
+    out.sort()
+    return out
+
+
+def _response_files(question_dir: Path) -> list[tuple[int, Path]]:
+    out = []
+    for child in question_dir.glob("*.pickle"):
+        if child.stem.isdigit():
+            out.append((int(child.stem), child))
+    out.sort()
+    return out
+
+
+def _sort_key_name(name: str):
+    # natural sort, so "Question 10" comes after "Question 9"
+    return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
+
+
+# ----------------------------------------------------------------------------------------------
+# Snapshots
+# ----------------------------------------------------------------------------------------------
+
+def _load_pickle(path: Path, default=None):
+    if not path.exists():
+        return default
+    with open(path, "rb") as file:
+        return pickle.load(file)
+
+
+def _has_content(version) -> bool:
+    return (isinstance(version, dict)
+            and isinstance(version.get("changes"), dict)
+            and version["changes"].get("content") is not None)
+
+
+def _strip(content: str) -> str:
+    # Same stripping as used when computing the edit distances (editdistance/algorithms/util.py)
+    return BeautifulSoup(content, "lxml").get_text()
+
+
+def _render(content: str, html_mode: str) -> str:
+    if html_mode == "Strip":
+        return _strip(content)
+    if html_mode == "Show":
+        return html.escape(content)
+    return content
+
+
+def _align_results(history: list, result: dict | None) -> list[tuple[list | None, int | None]]:
+    """
+    For every entry in `history`, return its (factorization, edit distance) from the results pickle,
+    or (None, None) if there is none.
+
+    The results only contain entries for snapshots that had text: the batch computation (the normal
+    path) skips snapshots that are empty after stripping HTML, the older single-file computation only
+    skips snapshots without content. We pick whichever rule matches the number of results.
+    """
+    aligned: list[tuple[list | None, int | None]] = [(None, None)] * len(history)
+    if not result:
+        return aligned
+
+    factorizations = result.get("factorization") or []
+    edit_distances = result.get("edit_distances") or []
+    if len(factorizations) == 0:
+        return aligned
+
+    non_empty = [i for i, v in enumerate(history) if _has_content(v) and _strip(v["changes"]["content"]) != ""]
+    not_none = [i for i, v in enumerate(history) if _has_content(v)]
+
+    if len(factorizations) == len(non_empty):
+        indices = non_empty
+    elif len(factorizations) == len(not_none):
+        indices = not_none
+    else:
+        logger.warning(f"Results do not line up with the snapshots ({len(factorizations)} results, "
+                       f"{len(non_empty)} non-empty snapshots). Aligning from the start.")
+        indices = non_empty
+
+    eds_line_up = len(edit_distances) == len(factorizations)
+    for k, (i, factorization) in enumerate(zip(indices, factorizations)):
+        ed = edit_distances[k] if eds_line_up else len(factorization)
+        aligned[i] = (list(factorization), int(ed))
+
+    return aligned
+
+
+def _split_history(history: list) -> tuple[int | None, list[int]]:
+    """
+    Return (index of the predefined-answer entry or None, indices of the numbered snapshots).
+    Entries without any content are not snapshots of the answer and are left out.
+    """
+    template_index = None
+    numbered = []
+    for i, version in enumerate(history):
+        if not _has_content(version):
+            continue
+        if version.get("is_artificial", False):
+            if template_index is None:
+                template_index = i
+            continue
+        numbered.append(i)
+    return template_index, numbered
+
+
+def _first_value(history: list, key: str):
+    for version in history:
+        if isinstance(version, dict) and version.get(key) is not None:
+            return version[key]
+    return None
+
+
+# ----------------------------------------------------------------------------------------------
+# Answer summaries (one per student per question)
+# ----------------------------------------------------------------------------------------------
+
+def _load_answers(assignment_id: int) -> list[dict]:
+    """
+    Read every answer of one assignment once and cache a short summary of it.
+    """
+    with _lock:
+        if assignment_id in _answers_cache:
+            return _answers_cache[assignment_id]
+
+    assignment_dir = _response_dir / str(assignment_id)
+    answers = []
+
+    for exercise_id, exercise_dir in _int_dirs(assignment_dir):
+        exercise_name, _, _ = _read_name(exercise_dir, str(exercise_id))
+
+        for question_id, question_dir in _int_dirs(exercise_dir):
+            question_name, _, _ = _read_name(question_dir, str(question_id))
+
+            for response_id, path in _response_files(question_dir):
+                try:
+                    history = _load_pickle(path, [])
+                except Exception as e:
+                    logger.warning(f"Could not read response {path.relative_to(_response_dir)}: {e}")
+                    continue
+
+                result_path = _results_dir / str(assignment_id) / str(exercise_id) / str(question_id) / path.name
+                try:
+                    result = _load_pickle(result_path)
+                except Exception as e:
+                    logger.warning(f"Could not read result {result_path.relative_to(_results_dir)}: {e}")
+                    result = None
+
+                _, numbered = _split_history(history)
+
+                answers.append({
+                    "assignment_id": assignment_id,
+                    "exercise_id": exercise_id,
+                    "question_id": question_id,
+                    "response_id": response_id,
+                    "exercise_name": exercise_name,
+                    "question_name": question_name,
+                    "user_id": _first_value(history, "user_id"),
+                    "result_id": _first_value(history, "result_id"),
+                    "largest_edit": int(result["max"]) if result else 0,
+                    "n_snapshots": len(numbered),
+                    "computed": result is not None,
+                })
+
+    with _lock:
+        _answers_cache[assignment_id] = answers
+    return answers
+
+
+# ----------------------------------------------------------------------------------------------
+# Public queries
+# ----------------------------------------------------------------------------------------------
+
+def get_assignment_tree() -> dict:
+    """
+    All loaded assignments, grouped by course.
+    Courses are ordered by when their first assignment was added (newest first),
+    assignments within a course by when they were added (newest first).
+    """
+    courses: dict[str, dict] = {}
+
+    for assignment_id, assignment_dir in _int_dirs(_response_dir):
+        info = _assignment_info(assignment_dir, assignment_id)
+
+        exercises = []
+        for exercise_id, exercise_dir in _int_dirs(assignment_dir):
+            exercise_name, _, _ = _read_name(exercise_dir, str(exercise_id))
+            questions = []
+            for question_id, question_dir in _int_dirs(exercise_dir):
+                question_name, _, _ = _read_name(question_dir, str(question_id))
+                n_answers = len(_response_files(question_dir))
+                if n_answers == 0:
+                    continue
+                questions.append({"id": question_id, "name": question_name, "n_answers": n_answers})
+
+            if not questions:
+                continue
+            questions.sort(key=lambda q: _sort_key_name(q["name"]))
+            exercises.append({
+                "id": exercise_id,
+                "name": exercise_name,
+                "n_answers": sum(q["n_answers"] for q in questions),
+                "questions": questions,
+            })
+
+        if not exercises:
+            continue
+
+        assignment = {
+            "id": assignment_id,
+            "name": info["name"],
+            "added_at": info["added_at"],
+            "added_at_estimated": info["added_at_estimated"],
+            "n_answers": sum(e["n_answers"] for e in exercises),
+            "exercises": exercises,  # in Ans id order (roughly the order they were created)
+        }
+
+        key = _course_key(info["course"])
+        if key not in courses:
+            courses[key] = {**info["course"], "key": key, "first_added_at": info["added_at"], "assignments": []}
+        course = courses[key]
+        course["assignments"].append(assignment)
+        if info["added_at"] < course["first_added_at"]:
+            course["first_added_at"] = info["added_at"]
+        # a later-fetched assignment may know the full course name
+        for field in ("name", "code", "year"):
+            if not course.get(field) and info["course"].get(field):
+                course[field] = info["course"][field]
+
+    out = list(courses.values())
+    for course in out:
+        course["assignments"].sort(key=lambda a: a["added_at"], reverse=True)
+    out.sort(key=lambda c: c["first_added_at"], reverse=True)
+
+    return {"courses": out}
+
+
+def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None) -> dict:
+    """
+    Names of a scope, for the header of the answer view. Raises KeyError if it does not exist.
+    """
+    assignment_dir = _response_dir / str(assignment_id)
+    if not assignment_dir.is_dir():
+        raise KeyError(f"Unknown assignment {assignment_id}")
+    info = _assignment_info(assignment_dir, assignment_id)
+
+    scope = {
+        "assignment": {"id": assignment_id, "name": info["name"]},
+        "exercise": None,
+        "question": None,
+        "course": info["course"],
+    }
+
+    if exercise_id is not None:
+        exercise_dir = assignment_dir / str(exercise_id)
+        if not exercise_dir.is_dir():
+            raise KeyError(f"Unknown exercise {exercise_id} in assignment {assignment_id}")
+        scope["exercise"] = {"id": exercise_id, "name": _read_name(exercise_dir, str(exercise_id))[0]}
+
+        if question_id is not None:
+            question_dir = exercise_dir / str(question_id)
+            if not question_dir.is_dir():
+                raise KeyError(f"Unknown question {question_id} in exercise {exercise_id}")
+            scope["question"] = {"id": question_id, "name": _read_name(question_dir, str(question_id))[0]}
+
+    return scope
+
+
+def get_answers(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None) -> list[dict]:
+    """
+    One entry per student per question in the scope, sorted by largest edit (descending).
+    """
+    answers = [a for a in _load_answers(assignment_id)
+               if (exercise_id is None or a["exercise_id"] == exercise_id)
+               and (question_id is None or a["question_id"] == question_id)]
+
+    answers.sort(key=lambda a: (-a["largest_edit"],
+                                a["user_id"] if a["user_id"] is not None else float("inf"),
+                                a["exercise_id"], a["question_id"], a["response_id"]))
+    return answers
+
+
+def get_answer(assignment_id: int, exercise_id: int, question_id: int, response_id: int,
+               html_mode: str = "Strip") -> dict:
+    """
+    The full history of one answer. Raises KeyError if it does not exist.
+
+    Snapshot 0 is the predefined answer if the question has one, otherwise an empty text.
+    Snapshots 1..n are the real snapshots, oldest first.
+    `factorization` lists the phrase lengths of the HTML-stripped text (0 = a newly typed character,
+    >0 = a phrase copied from earlier text), so it only matches `text` when html_mode is "Strip".
+    """
+    if html_mode not in HTML_MODES:
+        raise ValueError(f"Unknown HTML mode {html_mode!r}, expected one of {', '.join(HTML_MODES)}")
+
+    ids = [assignment_id, exercise_id, question_id]
+    rel = Path(*[str(i) for i in ids]) / f"{response_id}.pickle"
+    response_path = _response_dir / rel
+    if not response_path.exists():
+        raise KeyError(f"Unknown answer {'/'.join(str(i) for i in ids + [response_id])}")
+
+    history = _load_pickle(response_path, [])
+    result = _load_pickle(_results_dir / rel)
+    aligned = _align_results(history, result)
+    template_index, numbered = _split_history(history)
+
+    if template_index is not None:
+        factorization, _ = aligned[template_index]
+        snapshot0 = {
+            "number": 0,
+            "is_template": True,
+            "timestamp": None,
+            "text": _render(history[template_index]["changes"]["content"], html_mode),
+            "edit_distance": 0,
+            "factorization": factorization,
+        }
+    else:
+        snapshot0 = {
+            "number": 0,
+            "is_template": False,
+            "timestamp": None,
+            "text": "",
+            "edit_distance": 0,
+            "factorization": [],
+        }
+
+    snapshots = [snapshot0]
+    for number, i in enumerate(numbered, start=1):
+        version = history[i]
+        factorization, ed = aligned[i]
+        if ed is None and result is not None:
+            ed = 0  # empty after stripping HTML: nothing new was typed
+            factorization = []
+        snapshots.append({
+            "number": number,
+            "is_template": False,
+            "timestamp": version.get("timestamp"),
+            "text": _render(version["changes"]["content"], html_mode),
+            "edit_distance": ed,
+            "factorization": factorization,
+        })
+
+    real_eds = [s["edit_distance"] for s in snapshots[1:] if s["edit_distance"] is not None]
+    largest = max(real_eds, default=0)
+    largest_number = next((s["number"] for s in snapshots[1:] if s["edit_distance"] == largest), None) \
+        if real_eds else None
+
+    scope = get_scope_info(assignment_id, exercise_id, question_id)
+
+    return {
+        "assignment_id": assignment_id,
+        "exercise_id": exercise_id,
+        "question_id": question_id,
+        "response_id": response_id,
+        "assignment_name": scope["assignment"]["name"],
+        "exercise_name": scope["exercise"]["name"],
+        "question_name": scope["question"]["name"],
+        "course": scope["course"],
+        "user_id": _first_value(history, "user_id"),
+        "result_id": _first_value(history, "result_id"),
+        "html_mode": html_mode,
+        "computed": result is not None,
+        "largest_edit": largest,
+        "largest_edit_snapshot": largest_number,
+        "n_snapshots": len(snapshots) - 1,
+        "snapshots": snapshots,
+    }

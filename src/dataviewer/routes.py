@@ -3,9 +3,12 @@ import os
 
 from flask import render_template, send_from_directory, jsonify, request, Blueprint
 
-from src.dataviewer import responses
+from src.dataviewer import responses, store
+from src.dataviewer.api import api_routes
 
 dv_routes = Blueprint('dv_routes', __name__)
+# New stateless JSON API (see api.py), registered here so app.py does not need to change
+dv_routes.register_blueprint(api_routes)
 logger = logging.getLogger(__name__)
 
 
@@ -64,6 +67,7 @@ def construct_info(max_ed: float = None,
 def reload():
     try:
         responses.reinit()
+        store.clear_cache()
         return jsonify({
             "status": "success"
         })

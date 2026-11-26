@@ -9,6 +9,8 @@ import os
 import time
 import logging
 
+from src.dataviewer.store import write_meta, now_iso
+
 logger = logging.getLogger()
 
 
@@ -137,6 +139,9 @@ class AnsResponseFetcher:
 
         logger.info("Retrieving names...")
 
+        # assignment id -> name suffix, so the assignment and course are only fetched once per assignment
+        year_suffixes: dict[int, str] = {}
+
         for file_path in response_dir.glob('./*/*/*'):
             if file_path.is_file():
                 continue
@@ -151,53 +156,72 @@ class AnsResponseFetcher:
 
             assignmentyear = "[YEAR]"
 
+            if as_id in year_suffixes:
+                assignmentyear = year_suffixes[as_id]
+
             # Fetch the year in which the assignment was used, to append to the name
-            try:
-                self._wait_if_required()
-                assignment_info_url = f"{base_url}/assignments/{as_id}"
-                response = requests.get(
-                    assignment_info_url, headers=self.request_header)
-                self.last_request_time = time.time()
-
-                # if we receive HTTP 429 (Too many requests), wait before retrying
-                if response.status_code == 429:
-                    logger.warning(
-                        "Got back HTTP 429; sleeping for 10 seconds...")
-                    time.sleep(10)
-                    return
-
-                elif response.status_code == 200:
-                    resp_json = response.json()
-
+            # (only once per assignment)
+            else:
+                try:
                     self._wait_if_required()
-                    course_id = resp_json['course_id']
-                    course_info_url = f"{base_url}/courses/{course_id}"
-                    courseresponse = requests.get(
-                        course_info_url, headers=self.request_header)
+                    assignment_info_url = f"{base_url}/assignments/{as_id}"
+                    response = requests.get(
+                        assignment_info_url, headers=self.request_header)
                     self.last_request_time = time.time()
 
-                    if courseresponse.status_code == 200:
-                        cresp_json = courseresponse.json()
+                    # if we receive HTTP 429 (Too many requests), wait before retrying
+                    if response.status_code == 429:
+                        logger.warning(
+                            "Got back HTTP 429; sleeping for 10 seconds...")
+                        time.sleep(10)
+                        return
 
-                        if str(cresp_json['course_code']) != "None":
-                            assignmentyear = " (" + str(cresp_json['year']) + " " + str(
-                                cresp_json['course_code']) + ")"
+                    elif response.status_code == 200:
+                        resp_json = response.json()
+
+                        self._wait_if_required()
+                        course_id = resp_json['course_id']
+                        course_info_url = f"{base_url}/courses/{course_id}"
+                        courseresponse = requests.get(
+                            course_info_url, headers=self.request_header)
+                        self.last_request_time = time.time()
+
+                        if courseresponse.status_code == 200:
+                            cresp_json = courseresponse.json()
+
+                            if str(cresp_json['course_code']) != "None":
+                                assignmentyear = " (" + str(cresp_json['year']) + " " + str(
+                                    cresp_json['course_code']) + ")"
+
+                            else:
+                                assignmentyear = " (" + \
+                                    str(cresp_json['year']) + ")"
+
+                            year_suffixes[as_id] = assignmentyear
+
+                            # Store the assignment and course details for the frontend
+                            try:
+                                write_meta(response_dir / str(as_id),
+                                           assignment_id=as_id,
+                                           assignment_name=resp_json.get('name'),
+                                           course_id=course_id,
+                                           course_name=cresp_json.get('name'),
+                                           course_code=cresp_json.get('course_code'),
+                                           course_year=None if cresp_json.get('year') is None else str(cresp_json['year']))
+                            except Exception as e:
+                                logger.warning(f"Could not write meta.json for assignment {as_id}. Exception: {e}")
 
                         else:
-                            assignmentyear = " (" + \
-                                str(cresp_json['year']) + ")"
+                            logger.warn(
+                                f"Unknown status code in second stage while retrieving year for course {course_id}. Code: {courseresponse.status_code}")
 
                     else:
                         logger.warn(
-                            f"Unknown status code in second stage while retrieving year for course {course_id}. Code: {courseresponse.status_code}")
+                            f"Unknown status code while retrieving year for assignment {as_id}. Code: {response.status_code}")
 
-                else:
+                except Exception as e:
                     logger.warn(
-                        f"Unknown status code while retrieving year for assignment {as_id}. Code: {response.status_code}")
-
-            except Exception as e:
-                logger.warn(
-                    f"Exception while retrieving year for assignment {as_id}. Exception: {e}")
+                        f"Exception while retrieving year for assignment {as_id}. Exception: {e}")
 
             def retrieve(url, filepath, key, uniqueID):
                 try:
@@ -578,6 +602,13 @@ class AnsResponseFetcher:
 
                 logger.info(
                     f"--- Starting retrieval of assignment {assignment_id} ---")
+
+                # Remember when this assignment was first added (kept on re-fetch)
+                try:
+                    write_meta(self.base_response_path / str(assignment_id),
+                               assignment_id=assignment_id, added_at=now_iso())
+                except Exception as e:
+                    logger.warning(f"Could not write meta.json for assignment {assignment_id}. Exception: {e}")
 
                 # Pre-fetch relevant questions for this assignment
                 relevant_questions = self._get_relevant_questions(

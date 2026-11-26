@@ -17,6 +17,8 @@
     --flag-strong: #b00000;
     --flag-strong-hover: #8f0000;
     --danger: #c3121f;
+    --warning-bg: #fff4c2;
+    --warning: #7a5a00;
     --radius: 10px;
     --page-width: 1100px;
 }
@@ -385,6 +387,17 @@ button.flag-badge:hover, button.flag-badge:focus-visible { background: #ffc4c4; 
 
 .fd-status { flex: none; margin: 4px 0 8px; color: var(--muted); }
 .fd-status.error { color: var(--danger); }
+.fd-status.warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--warning-bg);
+    color: var(--warning);
+}
+.fd-status.warning[hidden] { display: none; }
+.fd-status.warning svg { flex: none; width: 22px; height: 22px; margin-top: 1px; }
 
 .fd-list {
     flex: 1;

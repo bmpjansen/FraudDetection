@@ -62,6 +62,8 @@
         'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
     const PERSON_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" ' +
         'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+    const WARNING_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5L2.5 20h19L12 3.5zM12 10v4.5M12 17.2v.3" ' +
+        'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
     const EXTERNAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" ' +
         'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 
@@ -300,10 +302,14 @@
         return "https://ans.app/results/" + encodeURIComponent(resultId);
     }
 
-    function showFlagsStatus(message, isError) {
-        flagsStatus.textContent = message || "";
+    // kind: undefined (plain), "error" or "warning" (yellow box with a warning icon)
+    function showFlagsStatus(message, kind) {
+        flagsStatus.replaceChildren();
+        if (kind === "warning") flagsStatus.append(svg(WARNING_ICON));
+        flagsStatus.append(el("span", "", message || ""));
         flagsStatus.hidden = !message;
-        flagsStatus.classList.toggle("error", !!isError);
+        flagsStatus.classList.toggle("error", kind === "error");
+        flagsStatus.classList.toggle("warning", kind === "warning");
     }
 
     function renderFlaggedStudent(student) {
@@ -361,7 +367,7 @@
             showFlagsStatus(students.length ? null : "Nothing is flagged here anymore.");
         } catch (e) {
             if (request !== flagsRequest) return;
-            showFlagsStatus("Could not load the flagged students (" + e.message + ").", true);
+            showFlagsStatus("Could not load the flagged students (" + e.message + ").", "error");
         }
     }
 
@@ -375,24 +381,28 @@
         }
         if (withId.length > 10 && !confirm("This opens " + withId.length + " tabs in your browser. Continue?")) return;
 
-        // Opened without "noopener" so a blocked tab can be detected (window.open then returns null);
-        // the link back to this page is cut right after.
-        let blocked = 0;
-        withId.forEach(function (student) {
-            const tab = window.open(ansUrl(student.result_id), "_blank");
-            if (tab) tab.opener = null; else blocked += 1;
-        });
+        // A browser that blocks pop-ups lets only the first tab of a click through (window.open returns
+        // null for the others) and switches to it. Once pop-ups are allowed, it opens the tabs it blocked.
+        // So with several tabs, the first one is an empty throwaway tab that is closed right away:
+        // when pop-ups are blocked, the browser then goes back to this page (where the warning is shown)
+        // and has every Ans tab in its list of blocked tabs, so allowing pop-ups opens all of them.
+        // Opened without "noopener", because with it window.open always returns null.
+        const probe = withId.length > 1 ? window.open("", "_blank") : null;
+        const tabs = withId.map(function (student) { return window.open(ansUrl(student.result_id), "_blank"); });
+        if (probe) probe.close();
+        const blocked = tabs.filter(function (tab) { return !tab; }).length;
 
-        const notes = [];
         if (blocked > 0) {
-            notes.push("Your browser blocked " + blocked + " of the " + withId.length + " tabs. " +
-                "Allow pop-ups for this page (usually via an icon in the address bar) and click Open all in ANS again.");
+            // Tabs that did open stay open: allowing pop-ups then opens just the missing ones.
+            window.focus();
+            showFlagsStatus("Your browser blocked " + (blocked === withId.length ? "the " : "") + blocked +
+                (blocked === withId.length ? "" : " of the " + withId.length) + " tabs. Allow pop-ups for this " +
+                "page (usually via an icon in the address bar) to open them.", "warning");
+            return;
         }
-        if (missing > 0) {
-            notes.push(missing + (missing === 1 ? " student has" : " students have") +
-                " no Ans result id stored and could not be opened.");
-        }
-        showFlagsStatus(notes.join(" ") || null, blocked > 0);
+
+        showFlagsStatus(missing > 0 ? missing + (missing === 1 ? " student has" : " students have") +
+            " no Ans result id stored and could not be opened." : null);
     });
 
     document.getElementById("flags-dialog-close").addEventListener("click", function () { flagsDialog.close(); });

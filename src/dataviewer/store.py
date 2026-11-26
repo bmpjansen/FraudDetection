@@ -20,6 +20,9 @@ import logging
 import os
 import pickle
 import re
+import shutil
+import stat
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
@@ -548,3 +551,47 @@ def get_answer(assignment_id: int, exercise_id: int, question_id: int, response_
         "n_snapshots": len(snapshots) - 1,
         "snapshots": snapshots,
     }
+
+
+# ----------------------------------------------------------------------------------------------
+# Deleting
+# ----------------------------------------------------------------------------------------------
+
+def _make_writable_and_retry(func, path, _exc):
+    # Windows refuses to delete read-only files; clear the flag and try once more.
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
+def _rmtree(path: Path):
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_make_writable_and_retry)
+    else:
+        shutil.rmtree(path, onerror=_make_writable_and_retry)
+
+
+def delete_assignment(assignment_id: int) -> dict:
+    """
+    Remove an assignment's retrieved responses and computed edit distances from disk.
+    Raises KeyError if the assignment is not loaded.
+
+    Flags will also have to be removed here once they exist (step 6 of the frontend plan).
+    """
+    response_path = _response_dir / str(assignment_id)
+    if not response_path.is_dir():
+        raise KeyError(f"Unknown assignment {assignment_id}")
+
+    removed = []
+    for root in (_response_dir, _results_dir):
+        path = (root / str(assignment_id)).resolve()
+        # never remove anything outside the data folders
+        if path.parent != root.resolve() or not path.is_dir():
+            continue
+        _rmtree(path)
+        removed.append(root.name)
+
+    with _lock:
+        _answers_cache.pop(assignment_id, None)
+
+    logger.info(f"Deleted assignment {assignment_id} ({', '.join(removed)})")
+    return {"id": assignment_id, "deleted": True}

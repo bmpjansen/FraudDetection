@@ -23,7 +23,19 @@ def user_files(filename):
 
 
 @dv_routes.route("/")
+def landing():
+    return render_template("landing.html")
+
+
+@dv_routes.route("/answers")
+def answers_view():
+    # Placeholder until the new answer view exists (step 3 of the frontend plan)
+    return render_template("answers.html")
+
+
+@dv_routes.route("/old")
 def index():
+    # The old single-page viewer, kept until the new answer view replaces it
     return render_template("index.html")
 
 

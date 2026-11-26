@@ -12,12 +12,15 @@ independent of each other. The old endpoints in routes.py keep working for the c
 
     GET /api/answers/<assignment>/<exercise>/<question>/<response>?html=Strip|Keep|Show
         One answer with all its snapshots.
+
+    DELETE /api/assignments/<assignment>
+        Remove an assignment's responses and edit distances from disk.
 """
 import logging
 
 from flask import Blueprint, jsonify, request
 
-from src.dataviewer import store
+from src.dataviewer import responses, store
 
 api_routes = Blueprint('api_routes', __name__)
 logger = logging.getLogger(__name__)
@@ -86,3 +89,22 @@ def answer(assignment_id: int, exercise_id: int, question_id: int, response_id: 
     except Exception as e:
         logger.exception(e)
         return _error(str(e), 500)
+
+
+@api_routes.route("/api/assignments/<int:assignment_id>", methods=["DELETE"])
+def delete_assignment(assignment_id: int):
+    try:
+        out = store.delete_assignment(assignment_id)
+    except KeyError as e:
+        return _error(e.args[0], 404)
+    except Exception as e:
+        logger.exception(e)
+        return _error(f"Could not delete assignment {assignment_id}: {e}", 500)
+
+    # The old viewer keeps its own copy of the tree; rebuild it so it no longer points at deleted files.
+    try:
+        responses.reinit()
+    except Exception as e:
+        logger.warning(f"Could not refresh the old viewer after deleting assignment {assignment_id}: {e}")
+
+    return jsonify(out), 200

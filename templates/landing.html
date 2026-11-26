@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}FraudDetection · Loaded assignments{% endblock %}
+
+{% block content %}
+    <h1 class="page-title">Loaded assignments</h1>
+
+    <div id="assignment-list" class="assignment-list" aria-live="polite">
+        <p class="status-message">Loading assignments…</p>
+    </div>
+
+    <div class="add-bar">
+        <button id="add-button" class="add-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            Add
+        </button>
+    </div>
+
+    <!-- Confirmation before deleting an assignment -->
+    <dialog id="delete-dialog" class="dialog">
+        <form method="dialog">
+            <h2 class="dialog-title">Delete <span id="delete-name"></span>?</h2>
+            <p>This removes its retrieved answers, computed edit distances and flags from this computer.
+               You can fetch the assignment from Ans again later.</p>
+            <p id="delete-error" class="dialog-error" hidden></p>
+            <div class="dialog-buttons">
+                <button value="cancel" class="pill-button" type="submit" autofocus>Cancel</button>
+                <button id="delete-confirm" class="pill-button danger" type="button">Delete</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Placeholder until the Add pop-up exists -->
+    <dialog id="add-dialog" class="dialog">
+        <form method="dialog">
+            <h2 class="dialog-title">Add assignment</h2>
+            <p>The new Add pop-up comes in a later step. Until then you can retrieve assignments in the
+               <a href="/old">old viewer</a> (side menu on the right).</p>
+            <div class="dialog-buttons">
+                <button value="close" class="pill-button" type="submit" autofocus>Close</button>
+            </div>
+        </form>
+    </dialog>
+{% endblock %}
+
+{% block scripts %}
+    <script src="/static/javascript/landing.js"></script>
+{% endblock %}

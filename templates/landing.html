@@ -30,6 +30,26 @@
         </form>
     </dialog>
 
+    <!-- Flagged students of an assignment, question or subquestion (opened from a flag badge) -->
+    <dialog id="flags-dialog" class="dialog flags-dialog" aria-labelledby="flags-dialog-title">
+        <div class="fd-header">
+            <button id="flags-dialog-close" class="icon-button fd-close" type="button" title="Close (Esc)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                <span class="visually-hidden">Close</span>
+            </button>
+            <h2 id="flags-dialog-title" class="dialog-title">Flagged students</h2>
+        </div>
+        <div class="fd-scope">
+            <span id="fd-scope-name" class="fd-scope-name"></span>
+            <button id="fd-open-all" class="pill-button fd-ans-button" type="button" disabled>
+                Open all in ANS
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+        <p id="fd-status" class="fd-status" hidden></p>
+        <ul id="fd-list" class="fd-list"></ul>
+    </dialog>
+
     <!-- Placeholder until the Add pop-up exists -->
     <dialog id="add-dialog" class="dialog">
         <form method="dialog">

@@ -11,8 +11,15 @@
     const deleteError = document.getElementById("delete-error");
     const deleteConfirm = document.getElementById("delete-confirm");
     const addDialog = document.getElementById("add-dialog");
+    const flagsDialog = document.getElementById("flags-dialog");
+    const flagsScopeName = document.getElementById("fd-scope-name");
+    const flagsOpenAll = document.getElementById("fd-open-all");
+    const flagsStatus = document.getElementById("fd-status");
+    const flagsList = document.getElementById("fd-list");
 
     let pendingDelete = null; // assignment waiting for confirmation
+    let flagsRequest = 0;     // number of the latest flag overview request (older answers are ignored)
+    let flagsShown = null;    // {students, expected}: what the flag overview pop-up shows
 
     // ---------------------------------------------------------------- remembered open/closed state
 
@@ -53,6 +60,10 @@
         'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
     const BIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" ' +
         'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+    const PERSON_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" ' +
+        'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+    const EXTERNAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" ' +
+        'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 
     function answersUrl(assignmentId, exerciseId, questionId) {
         const params = new URLSearchParams({assignment: assignmentId});
@@ -68,12 +79,15 @@
         return link;
     }
 
-    // Flag counts are added to the API in a later step; until then nothing is shown.
-    function flagBadge(count, size) {
+    // Number of flagged answers in a scope; a click shows the flagged students. Nothing when there are none.
+    function flagBadge(count, size, scope) {
         if (!count) return null;
-        const badge = el("span", "flag-badge chevron-after " + size);
-        badge.title = count + (count === 1 ? " flagged answer" : " flagged answers");
+        const badge = el("button", "flag-badge chevron-after " + size);
+        badge.type = "button";
+        badge.title = count + (count === 1 ? " flagged answer" : " flagged answers") + ": show the flagged students";
+        badge.setAttribute("aria-label", badge.title + " of " + scope.label);
         badge.append(svg(FLAG_ICON), document.createTextNode(String(count)));
+        badge.addEventListener("click", function () { showFlags(scope, count); });
         return badge;
     }
 
@@ -119,7 +133,10 @@
         const label = questionLabel(question.name);
         row.append(el("span", "tree-name", label),
             viewAnswersLink(answersUrl(assignment.id, exercise.id, question.id), "small", label));
-        const badge = flagBadge(question.n_flags, "small");
+        const badge = flagBadge(question.n_flags, "small", {
+            assignment: assignment.id, exercise: exercise.id, question: question.id,
+            label: assignment.name + " › " + exercise.name + " › " + label,
+        });
         if (badge) row.append(badge);
         item.append(row);
         return item;
@@ -145,7 +162,10 @@
 
         row.append(label,
             viewAnswersLink(answersUrl(assignment.id, exercise.id), "small", exercise.name));
-        const badge = flagBadge(exercise.n_flags, "small");
+        const badge = flagBadge(exercise.n_flags, "small", {
+            assignment: assignment.id, exercise: exercise.id,
+            label: assignment.name + " › " + exercise.name,
+        });
         if (badge) row.append(badge);
 
         item.append(row);
@@ -173,7 +193,7 @@
         ].filter(Boolean).join(" · ");
 
         const actions = el("div", "assignment-actions");
-        const badge = flagBadge(assignment.n_flags, "large");
+        const badge = flagBadge(assignment.n_flags, "large", {assignment: assignment.id, label: assignment.name});
         if (badge) actions.append(badge);
 
         const bin = el("button", "icon-button delete-button");
@@ -273,6 +293,128 @@
     });
 
     deleteDialog.addEventListener("close", function () { pendingDelete = null; });
+
+    // ---------------------------------------------------------------- flag overview
+
+    function ansUrl(resultId) {
+        return "https://ans.app/results/" + encodeURIComponent(resultId);
+    }
+
+    function showFlagsStatus(message, isError) {
+        flagsStatus.textContent = message || "";
+        flagsStatus.hidden = !message;
+        flagsStatus.classList.toggle("error", !!isError);
+    }
+
+    function renderFlaggedStudent(student) {
+        const item = el("li", "fd-row");
+
+        const who = el("span", "fd-user");
+        who.append(svg(PERSON_ICON), el("span", "", student.user_id != null ? String(student.user_id) : "Unknown student"));
+
+        let open;
+        if (student.result_id != null) {
+            open = el("a", "pill-button small fd-ans-button", "Open in ANS");
+            open.href = ansUrl(student.result_id);
+            open.target = "_blank";
+            open.rel = "noopener";
+        } else {
+            open = el("button", "pill-button small fd-ans-button", "Open in ANS");
+            open.type = "button";
+            open.addEventListener("click", function () {
+                alert("There is no Ans result id stored for this student, so it cannot be opened in Ans.");
+            });
+        }
+        open.append(svg(EXTERNAL_ICON));
+
+        const count = el("span", "fd-count");
+        count.title = student.n_flags + (student.n_flags === 1 ? " flagged answer" : " flagged answers") + " here";
+        count.append(document.createTextNode(String(student.n_flags)), svg(FLAG_ICON));
+
+        item.append(who, open, count);
+        return item;
+    }
+
+    async function showFlags(scope, expected) {
+        const request = ++flagsRequest;
+        flagsShown = null;
+        flagsScopeName.textContent = scope.label;
+        flagsList.replaceChildren();
+        flagsOpenAll.disabled = true;
+        showFlagsStatus("Loading flagged students…");
+        if (!flagsDialog.open) flagsDialog.showModal();
+
+        const params = new URLSearchParams({assignment: scope.assignment});
+        if (scope.exercise !== undefined) params.set("exercise", scope.exercise);
+        if (scope.question !== undefined) params.set("question", scope.question);
+
+        try {
+            const response = await fetch("/api/flags?" + params.toString(), {cache: "no-store"});
+            const data = await response.json().catch(function () { return null; });
+            if (!response.ok) throw new Error((data && data.error) || ("server answered " + response.status));
+            if (request !== flagsRequest) return; // another badge was clicked meanwhile
+
+            const students = data.students || [];
+            flagsShown = {students: students, expected: expected, actual: data.n_flags};
+            flagsList.replaceChildren(...students.map(renderFlaggedStudent));
+            flagsOpenAll.disabled = !students.some(function (s) { return s.result_id != null; });
+            showFlagsStatus(students.length ? null : "Nothing is flagged here anymore.");
+        } catch (e) {
+            if (request !== flagsRequest) return;
+            showFlagsStatus("Could not load the flagged students (" + e.message + ").", true);
+        }
+    }
+
+    flagsOpenAll.addEventListener("click", function () {
+        if (!flagsShown) return;
+        const withId = flagsShown.students.filter(function (s) { return s.result_id != null; });
+        const missing = flagsShown.students.length - withId.length;
+        if (withId.length === 0) {
+            alert("There is no Ans result id stored for these students, so they cannot be opened in Ans.");
+            return;
+        }
+        if (withId.length > 10 && !confirm("This opens " + withId.length + " tabs in your browser. Continue?")) return;
+
+        // Opened without "noopener" so a blocked tab can be detected (window.open then returns null);
+        // the link back to this page is cut right after.
+        let blocked = 0;
+        withId.forEach(function (student) {
+            const tab = window.open(ansUrl(student.result_id), "_blank");
+            if (tab) tab.opener = null; else blocked += 1;
+        });
+
+        const notes = [];
+        if (blocked > 0) {
+            notes.push("Your browser blocked " + blocked + " of the " + withId.length + " tabs. " +
+                "Allow pop-ups for this page (usually via an icon in the address bar) and click Open all in ANS again.");
+        }
+        if (missing > 0) {
+            notes.push(missing + (missing === 1 ? " student has" : " students have") +
+                " no Ans result id stored and could not be opened.");
+        }
+        showFlagsStatus(notes.join(" ") || null, blocked > 0);
+    });
+
+    document.getElementById("flags-dialog-close").addEventListener("click", function () { flagsDialog.close(); });
+    // a click on the dark area around the pop-up closes it
+    flagsDialog.addEventListener("click", function (event) {
+        if (event.target !== flagsDialog) return;
+        const box = flagsDialog.getBoundingClientRect();
+        const inside = event.clientX >= box.left && event.clientX <= box.right &&
+            event.clientY >= box.top && event.clientY <= box.bottom;
+        if (!inside) flagsDialog.close();
+    });
+    flagsDialog.addEventListener("close", function () {
+        flagsRequest += 1; // ignore a request that is still running
+        // Flags changed in another tab since the list was loaded: refresh the badges.
+        if (flagsShown && flagsShown.actual !== flagsShown.expected) load();
+        flagsShown = null;
+    });
+
+    // Coming back to this page with the browser's Back button can show a stored copy: refresh the badges.
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) load();
+    });
 
     // ---------------------------------------------------------------- add (placeholder)
 

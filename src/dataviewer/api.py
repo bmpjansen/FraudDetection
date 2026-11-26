@@ -20,6 +20,10 @@ independent of each other. The old endpoints in routes.py keep working for the c
     PUT    /api/flags/<assignment>/<exercise>/<question>/<response>
     DELETE /api/flags/<assignment>/<exercise>/<question>/<response>
         Flag or unflag one student answer. Returns the assignment's flags afterwards.
+
+    GET /api/flags?assignment=<id>[&exercise=<id>[&question=<id>]]
+        The flagged students in that scope, each with how many of their answers there are flagged
+        (for the flag overview pop-up on the landing page).
 """
 import logging
 
@@ -114,6 +118,35 @@ def delete_assignment(assignment_id: int):
         logger.warning(f"Could not refresh the old viewer after deleting assignment {assignment_id}: {e}")
 
     return jsonify(out), 200
+
+
+@api_routes.route("/api/flags", methods=["GET"])
+def flagged_students():
+    try:
+        assignment_id = _optional_int("assignment")
+        exercise_id = _optional_int("exercise")
+        question_id = _optional_int("question")
+    except ValueError as e:
+        return _error(str(e), 400)
+
+    if assignment_id is None:
+        return _error("'assignment' is required", 400)
+    if question_id is not None and exercise_id is None:
+        return _error("'question' requires 'exercise'", 400)
+
+    try:
+        scope = store.get_scope_info(assignment_id, exercise_id, question_id)
+        students = flags.flagged_students(assignment_id, exercise_id, question_id)
+        return jsonify({
+            "scope": scope,
+            "students": students,
+            "n_flags": sum(s["n_flags"] for s in students),
+        }), 200
+    except KeyError as e:
+        return _error(e.args[0], 404)
+    except Exception as e:
+        logger.exception(e)
+        return _error(str(e), 500)
 
 
 @api_routes.route("/api/flags/<int:assignment_id>/<int:exercise_id>/<int:question_id>/<int:response_id>",

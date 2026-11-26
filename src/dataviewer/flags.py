@@ -130,6 +130,35 @@ def count_flags(assignment_id: int) -> dict:
     return out
 
 
+def flagged_students(assignment_id: int, exercise_id: int | None = None,
+                     question_id: int | None = None) -> list[dict]:
+    """
+    The students with flagged answers in a scope (whole assignment, one exercise or one question),
+    each with how many of their answers in that scope are flagged:
+        [{"user_id": 7, "result_id": 555, "n_flags": 2}, ...]
+    Most flags first, then by user id. Flags without a user id or result id are listed one by one.
+    """
+    students = {}
+    for index, flag in enumerate(get_flags(assignment_id)):
+        if exercise_id is not None and flag.get("exercise_id") != exercise_id:
+            continue
+        if question_id is not None and flag.get("question_id") != question_id:
+            continue
+        key = student_key(flag.get("user_id"), flag.get("result_id")) or f"unknown:{index}"
+        student = students.setdefault(key, {"user_id": None, "result_id": None, "n_flags": 0})
+        student["n_flags"] += 1
+        for field in ("user_id", "result_id"):
+            if student[field] is None and flag.get(field) is not None:
+                student[field] = flag.get(field)
+
+    def order(student):
+        user_id = student["user_id"]
+        number = user_id if isinstance(user_id, int) else 0
+        return -student["n_flags"], user_id is None, number, str(user_id)
+
+    return sorted(students.values(), key=order)
+
+
 # ----------------------------------------------------------------------------------------------
 # Changes
 # ----------------------------------------------------------------------------------------------

@@ -4,6 +4,11 @@
 // Snapshot N is shown on the right, N-1 on the left. Snapshot 0 is empty, or the predefined answer.
 // ↑/↓ and the arrows at the top right go through the student answers; the number between them
 // opens a list of all student answers.
+// The bar chart at the bottom has one bar per snapshot; clicking a bar or dragging the black line
+// goes to that snapshot.
+// "Flag possible fraud" flags the open student answer (PUT/DELETE /api/flags/<a>/<e>/<q>/<r>);
+// flagged answers get a flag in the student list, and the other answers of a student with a
+// flagged answer (in the same assignment, also outside the scope) say so at the top.
 
 (function () {
     "use strict";
@@ -44,6 +49,12 @@
         snapshot: $("av-snapshot"),
         snapshotCount: $("av-snapshot-count"),
         toAns: $("av-to-ans"),
+        flag: $("av-flag"),
+        flagLabel: $("av-flag-label"),
+        otherFlagged: $("av-other-flagged"),
+        chart: $("av-chart"),
+        chartBars: $("av-chart-bars"),
+        chartHandle: $("av-chart-handle"),
     };
 
     const state = {
@@ -55,6 +66,8 @@
         htmlMode: loadSetting(HTML_MODE_KEY, "Strip", HTML_MODES),
         highlight: loadSetting(HIGHLIGHT_KEY, "on", ["on", "off"]) === "on",
         requestId: 0,        // to ignore answers to outdated requests
+        flags: [],           // all flags of the assignment, also outside the scope (see flags.py)
+        flagBusy: false,     // a flag is being saved
     };
 
     // ---------------------------------------------------------------- settings remembered per browser
@@ -261,6 +274,7 @@
         ui.last.disabled = ui.next.disabled = n >= count;
         ui.snapshot.disabled = count <= 1;
         ui.jump.disabled = !answer.largest_edit_snapshot;
+        renderChartHandle();
     }
 
     // Nothing to show (the answer could not be loaded)
@@ -278,6 +292,9 @@
         for (const control of [ui.first, ui.prev, ui.next, ui.last, ui.snapshot, ui.jump]) control.disabled = true;
         ui.toAns.href = "#";
         ui.toAns.setAttribute("aria-disabled", "true");
+        ui.chartBars.replaceChildren();
+        ui.chartHandle.hidden = true;
+        renderFlags();
     }
 
     function renderAnswerInfo() {
@@ -285,6 +302,8 @@
         ui.largest.textContent = answer.computed ? answer.largest_edit : "not computed";
         ui.question.textContent = `${answer.exercise_name} • Question ${answer.question_name}`;
         renderStudentNav();
+        buildChart();
+        renderFlags();
 
         if (answer.result_id) {
             ui.toAns.href = `https://ans.app/results/${answer.result_id}`;
@@ -328,6 +347,79 @@
         ui.status.classList.toggle("error", Boolean(isError));
     }
 
+    // ---------------------------------------------------------------- bar chart
+
+    // One bar per snapshot 1..n, as high as the edit distance to the snapshot before it.
+    // Built once per answer; moving through the snapshots only moves the handle.
+    function buildChart() {
+        const snapshots = state.answer.snapshots.slice(1);
+        const largest = Math.max(0, ...snapshots.map((s) => s.edit_distance || 0));
+        const bars = snapshots.map((snapshot) => {
+            const bar = document.createElement("div");
+            bar.className = "av-chart-bar";
+            const ed = snapshot.edit_distance;
+            bar.style.height = largest && ed ? `${100 * ed / largest}%` : "0";
+            bar.title = `Snapshot ${snapshot.number}: ` +
+                (ed === null || ed === undefined ? "edit distance not computed" : `edit distance ${ed}`);
+            return bar;
+        });
+        ui.chartBars.replaceChildren(...bars);
+    }
+
+    // Put the black line in the middle of the bar of the snapshot shown on the right
+    function renderChartHandle() {
+        const count = state.answer ? state.answer.n_snapshots : 0;
+        ui.chartHandle.hidden = !count;
+        if (!count) return;
+        ui.chartHandle.style.left = `${100 * (state.n - 0.5) / count}%`;
+        ui.chartHandle.setAttribute("aria-valuemax", count);
+        ui.chartHandle.setAttribute("aria-valuenow", state.n);
+        ui.chartHandle.setAttribute("aria-valuetext", `Snapshot ${state.n} of ${count}`);
+    }
+
+    // Snapshot number of the bar under horizontal position clientX
+    function snapshotAt(clientX) {
+        const count = state.answer.n_snapshots;
+        const rect = ui.chartBars.getBoundingClientRect();
+        if (!rect.width) return state.n;
+        return Math.floor((clientX - rect.left) / rect.width * count) + 1; // goTo() clamps it
+    }
+
+    // Pressing anywhere on the chart goes to that bar's snapshot; keep the button down to drag
+    let dragPointer = null;
+
+    ui.chart.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || !state.answer || !state.answer.n_snapshots) return;
+        event.preventDefault(); // no text selection while dragging
+        dragPointer = event.pointerId;
+        ui.chart.setPointerCapture(event.pointerId);
+        ui.chart.classList.add("is-dragging");
+        goTo(snapshotAt(event.clientX));
+    });
+
+    ui.chart.addEventListener("pointermove", (event) => {
+        if (event.pointerId !== dragPointer || !state.answer) return;
+        goTo(snapshotAt(event.clientX));
+    });
+
+    function stopDragging(event) {
+        if (event.pointerId !== dragPointer) return;
+        dragPointer = null;
+        ui.chart.classList.remove("is-dragging");
+    }
+
+    ui.chart.addEventListener("pointerup", stopDragging);
+    ui.chart.addEventListener("pointercancel", stopDragging);
+    ui.chart.addEventListener("lostpointercapture", stopDragging);
+
+    // ←/→ already work everywhere; Home/End too while the line has keyboard focus
+    ui.chartHandle.addEventListener("keydown", (event) => {
+        if (event.key === "Home") actions.first();
+        else if (event.key === "End") actions.last();
+        else return;
+        event.preventDefault();
+    });
+
     // ---------------------------------------------------------------- actions
 
     function goTo(n) {
@@ -369,6 +461,71 @@
 
     shortcuts.register("ArrowLeft", "Previous snapshot", actions.previous);
     shortcuts.register("ArrowRight", "Next snapshot", actions.next);
+
+    // ---------------------------------------------------------------- flags
+
+    const answerKey = (a) => `${a.exercise_id}/${a.question_id}/${a.response_id}`;
+
+    // Who wrote an answer, within one assignment: the Ans user id, or else the Ans result id
+    function studentKey(a) {
+        if (a.user_id !== null && a.user_id !== undefined) return `user:${a.user_id}`;
+        if (a.result_id !== null && a.result_id !== undefined) return `result:${a.result_id}`;
+        return null;
+    }
+
+    function isFlagged(answer) {
+        const key = answerKey(answer);
+        return state.flags.some((f) => answerKey(f) === key);
+    }
+
+    // Is another answer by the same student (in this assignment, in any question) flagged?
+    function otherAnswerFlagged(answer) {
+        const student = studentKey(answer), key = answerKey(answer);
+        return student !== null && state.flags.some((f) => studentKey(f) === student && answerKey(f) !== key);
+    }
+
+    // Flag button, "another answer was flagged" and the flags in the student list
+    function renderFlags() {
+        const answer = state.answer;
+        const flagged = Boolean(answer) && isFlagged(answer);
+
+        ui.flag.disabled = !answer || state.flagBusy;
+        ui.flag.classList.toggle("is-flagged", flagged);
+        ui.flag.classList.toggle("is-busy", state.flagBusy);
+        ui.flag.setAttribute("aria-pressed", String(flagged));
+        ui.flagLabel.textContent = flagged ? "Flagged" : "Flag possible fraud";
+        ui.flag.title = flagged
+            ? "This student answer is flagged as possible fraud. Click to remove the flag."
+            : "Flag this student answer as possible fraud";
+
+        ui.otherFlagged.hidden = !answer || !otherAnswerFlagged(answer);
+
+        for (const flag of ui.studentList.querySelectorAll(".sl-flag")) {
+            const summary = state.answers[Number(flag.dataset.index)];
+            flag.hidden = !summary || !isFlagged(summary);
+        }
+    }
+
+    async function toggleFlag() {
+        const answer = state.answer;
+        if (!answer || state.flagBusy) return;
+        const flag = !isFlagged(answer);
+        const url = `/api/flags/${answer.assignment_id}/${answer.exercise_id}/${answer.question_id}/${answer.response_id}`;
+
+        state.flagBusy = true;
+        renderFlags();
+        try {
+            const data = await sendJson(flag ? "PUT" : "DELETE", url);
+            state.flags = data.flags;
+        } catch (e) {
+            alert(`Could not ${flag ? "flag" : "unflag"} this answer: ${e.message}`);
+        } finally {
+            state.flagBusy = false;
+            renderFlags();
+        }
+    }
+
+    ui.flag.addEventListener("click", toggleFlag);
 
     // ---------------------------------------------------------------- student answers
 
@@ -431,10 +588,11 @@
             const who = element("span", "sl-who");
             const user = element("span", "sl-user");
             user.append(svgIcon(ICON_PERSON), element("span", "", answer.user_id ?? "Unknown student"));
-            // Flag dot: filled in when flagging exists (step 6 of the plan)
+            // Flag dot, shown by renderFlags() when this answer is flagged
             const flag = element("span", "sl-flag");
-            flag.hidden = true;
-            flag.title = "Flagged";
+            flag.hidden = !answer.flagged;
+            flag.dataset.index = index;
+            flag.title = "Flagged as possible fraud";
             flag.append(svgIcon(ICON_FLAG));
             user.append(flag);
             const where = element("span", "sl-where");
@@ -523,7 +681,11 @@
     // ---------------------------------------------------------------- loading
 
     async function getJson(url) {
-        const response = await fetch(url, {headers: {"Accept": "application/json"}});
+        return sendJson("GET", url);
+    }
+
+    async function sendJson(method, url) {
+        const response = await fetch(url, {method, headers: {"Accept": "application/json"}, cache: "no-store"});
         let data = null;
         try {
             data = await response.json();
@@ -608,6 +770,7 @@
 
         renderScope(data.scope);
         state.answers = data.answers;
+        state.flags = data.flags || [];
         buildStudentList();
         renderStudentNav();
 

@@ -127,10 +127,11 @@
                 </button>
             </div>
             <div class="av-controls-right">
-                <!-- Flagging: step 6 of the plan -->
-                <button class="pill-button flag-button" type="button" disabled title="Flagging comes in a later step">
+                <!-- Flag this student answer as possible fraud; click again to remove the flag -->
+                <button id="av-flag" class="pill-button flag-button" type="button" disabled aria-pressed="false"
+                        title="Flag this student answer as possible fraud">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4.5L17 13H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-                    Flag possible fraud
+                    <span id="av-flag-label">Flag possible fraud</span>
                 </button>
                 <a id="av-to-ans" class="pill-button" href="#" target="_blank" rel="noopener" title="Open this student's result in Ans">
                     To ANS
@@ -139,8 +140,14 @@
             </div>
         </div>
 
-        <!-- Bar chart of the edit distances: step 5 of the plan -->
-        <div class="av-chart-placeholder" aria-hidden="true"></div>
+        <!-- Bar chart: one bar per snapshot (oldest left), height = edit distance to the snapshot before it.
+             The black line marks the snapshot on the right; drag it or click a bar to go to a snapshot. -->
+        <div id="av-chart" class="av-chart">
+            <div id="av-chart-bars" class="av-chart-bars"></div>
+            <div id="av-chart-handle" class="av-chart-handle" role="slider" tabindex="0" hidden
+                 aria-label="Snapshot" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1"
+                 title="Drag to go through the snapshots"></div>
+        </div>
     </section>
 
     <!-- Pop-up with all student answers of the scope; click one to open it -->

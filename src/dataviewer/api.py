@@ -8,19 +8,24 @@ independent of each other. The old endpoints in routes.py keep working for the c
         Assignment tree grouped by course, newest first.
 
     GET /api/answers?assignment=<id>[&exercise=<id>[&question=<id>]]
-        All answers in that scope (one per student per question), sorted by largest edit.
+        All answers in that scope (one per student per question), sorted by largest edit,
+        plus all flags of the assignment (also those outside the scope).
 
     GET /api/answers/<assignment>/<exercise>/<question>/<response>?html=Strip|Keep|Show
         One answer with all its snapshots.
 
     DELETE /api/assignments/<assignment>
-        Remove an assignment's responses and edit distances from disk.
+        Remove an assignment's responses, edit distances and flags from disk.
+
+    PUT    /api/flags/<assignment>/<exercise>/<question>/<response>
+    DELETE /api/flags/<assignment>/<exercise>/<question>/<response>
+        Flag or unflag one student answer. Returns the assignment's flags afterwards.
 """
 import logging
 
 from flask import Blueprint, jsonify, request
 
-from src.dataviewer import responses, store
+from src.dataviewer import flags, responses, store
 
 api_routes = Blueprint('api_routes', __name__)
 logger = logging.getLogger(__name__)
@@ -68,6 +73,7 @@ def answers():
         return jsonify({
             "scope": scope,
             "answers": store.get_answers(assignment_id, exercise_id, question_id),
+            "flags": flags.get_flags(assignment_id),
         }), 200
     except KeyError as e:
         return _error(e.args[0], 404)
@@ -108,3 +114,20 @@ def delete_assignment(assignment_id: int):
         logger.warning(f"Could not refresh the old viewer after deleting assignment {assignment_id}: {e}")
 
     return jsonify(out), 200
+
+
+@api_routes.route("/api/flags/<int:assignment_id>/<int:exercise_id>/<int:question_id>/<int:response_id>",
+                  methods=["PUT", "DELETE"])
+def flag(assignment_id: int, exercise_id: int, question_id: int, response_id: int):
+    flagged = request.method == "PUT"
+    try:
+        answer = store.find_answer(assignment_id, exercise_id, question_id, response_id)
+        out = flags.set_flag(assignment_id, exercise_id, question_id, response_id, flagged,
+                             user_id=answer["user_id"], result_id=answer["result_id"])
+    except KeyError as e:
+        return _error(e.args[0], 404)
+    except Exception as e:
+        logger.exception(e)
+        return _error(f"Could not {'flag' if flagged else 'unflag'} this answer: {e}", 500)
+
+    return jsonify({"flagged": flagged, "flags": out}), 200

@@ -3,7 +3,8 @@ Read-only access to the retrieved responses and computed edit distances.
 
 Unlike `responses.py`, this module keeps no "current answer" or HTML mode: every function takes
 everything it needs as arguments. The only state is a cache of what was read from disk, which
-`clear_cache()` drops (called by /api/reload).
+`clear_cache()` drops (called by /api/reload). Flags are kept by flags.py; this module only adds
+them to what it returns (`n_flags`, `flagged`, `other_flagged`).
 
 Directory layout (see ans_response_fetcher.py):
     <response_dir>/<assignment>/<exercise>/<question>/<response>.pickle   snapshot history
@@ -28,6 +29,8 @@ from pathlib import Path
 from threading import Lock
 
 from bs4 import BeautifulSoup
+
+from src.dataviewer import flags
 
 logger = logging.getLogger(__name__)
 
@@ -392,12 +395,19 @@ def get_assignment_tree() -> dict:
         if not exercises:
             continue
 
+        flag_counts = flags.count_flags(assignment_id)
+        for exercise in exercises:
+            exercise["n_flags"] = flag_counts["exercises"].get(exercise["id"], 0)
+            for question in exercise["questions"]:
+                question["n_flags"] = flag_counts["questions"].get((exercise["id"], question["id"]), 0)
+
         assignment = {
             "id": assignment_id,
             "name": info["name"],
             "added_at": info["added_at"],
             "added_at_estimated": info["added_at_estimated"],
             "n_answers": sum(e["n_answers"] for e in exercises),
+            "n_flags": flag_counts["total"],
             "exercises": exercises,  # in Ans id order (roughly the order they were created)
         }
 
@@ -455,8 +465,12 @@ def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_
 def get_answers(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None) -> list[dict]:
     """
     One entry per student per question in the scope, sorted by largest edit (descending).
+    `flagged` says whether that answer is flagged.
     """
-    answers = [a for a in _load_answers(assignment_id)
+    flagged = {(f.get("exercise_id"), f.get("question_id"), f.get("response_id"))
+               for f in flags.get_flags(assignment_id)}
+    answers = [{**a, "flagged": (a["exercise_id"], a["question_id"], a["response_id"]) in flagged}
+               for a in _load_answers(assignment_id)
                if (exercise_id is None or a["exercise_id"] == exercise_id)
                and (question_id is None or a["question_id"] == question_id)]
 
@@ -464,6 +478,17 @@ def get_answers(assignment_id: int, exercise_id: int | None = None, question_id:
                                 a["user_id"] if a["user_id"] is not None else float("inf"),
                                 a["exercise_id"], a["question_id"], a["response_id"]))
     return answers
+
+
+def find_answer(assignment_id: int, exercise_id: int, question_id: int, response_id: int) -> dict:
+    """
+    The summary of one answer (see _load_answers). Raises KeyError if it does not exist.
+    """
+    for answer in _load_answers(assignment_id):
+        if (answer["exercise_id"], answer["question_id"], answer["response_id"]) == \
+                (exercise_id, question_id, response_id):
+            return dict(answer)
+    raise KeyError(f"Unknown answer {assignment_id}/{exercise_id}/{question_id}/{response_id}")
 
 
 def get_answer(assignment_id: int, exercise_id: int, question_id: int, response_id: int,
@@ -532,6 +557,8 @@ def get_answer(assignment_id: int, exercise_id: int, question_id: int, response_
         if real_eds else None
 
     scope = get_scope_info(assignment_id, exercise_id, question_id)
+    user_id = _first_value(history, "user_id")
+    result_id = _first_value(history, "result_id")
 
     return {
         "assignment_id": assignment_id,
@@ -542,8 +569,11 @@ def get_answer(assignment_id: int, exercise_id: int, question_id: int, response_
         "exercise_name": scope["exercise"]["name"],
         "question_name": scope["question"]["name"],
         "course": scope["course"],
-        "user_id": _first_value(history, "user_id"),
-        "result_id": _first_value(history, "result_id"),
+        "user_id": user_id,
+        "result_id": result_id,
+        "flagged": flags.is_flagged(assignment_id, exercise_id, question_id, response_id),
+        "other_flagged": flags.other_flagged(assignment_id, exercise_id, question_id, response_id,
+                                             user_id, result_id),
         "html_mode": html_mode,
         "computed": result is not None,
         "largest_edit": largest,
@@ -572,10 +602,8 @@ def _rmtree(path: Path):
 
 def delete_assignment(assignment_id: int) -> dict:
     """
-    Remove an assignment's retrieved responses and computed edit distances from disk.
+    Remove an assignment's retrieved responses, computed edit distances and flags from disk.
     Raises KeyError if the assignment is not loaded.
-
-    Flags will also have to be removed here once they exist (step 6 of the frontend plan).
     """
     response_path = _response_dir / str(assignment_id)
     if not response_path.is_dir():
@@ -592,6 +620,9 @@ def delete_assignment(assignment_id: int) -> dict:
 
     with _lock:
         _answers_cache.pop(assignment_id, None)
+
+    if flags.delete_assignment(assignment_id):
+        removed.append("flags")
 
     logger.info(f"Deleted assignment {assignment_id} ({', '.join(removed)})")
     return {"id": assignment_id, "deleted": True}

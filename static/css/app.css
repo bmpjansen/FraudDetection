@@ -14,6 +14,8 @@
     --pill-hover: #d8d8d8;
     --flag-bg: #ffd7d7;
     --flag: #c3121f;
+    --flag-strong: #b00000;
+    --flag-strong-hover: #8f0000;
     --danger: #c3121f;
     --radius: 10px;
     --page-width: 1100px;
@@ -678,10 +680,92 @@ body.is-loading .av-pane { opacity: .55; }
 .av-controls-right svg { width: 20px; height: 20px; }
 .av-controls-right a[aria-disabled="true"] { opacity: .5; }
 
-.flag-button { background: transparent; color: var(--flag); box-shadow: inset 0 0 0 2px var(--flag); }
-.flag-button:disabled { opacity: .5; }
+/* Not flagged: red outline. Flagged: filled dark red (mockup answer-view-2.png). Same width either way. */
+.flag-button {
+    justify-content: center;
+    min-width: 11.5em;
+    background: transparent;
+    color: var(--flag);
+    box-shadow: inset 0 0 0 2px var(--flag);
+}
+.flag-button:hover:not(:disabled), .flag-button:focus-visible { background: var(--flag-bg); }
+.flag-button.is-flagged { background: var(--flag-strong); color: #fff; font-weight: 700; box-shadow: none; }
+.flag-button.is-flagged:hover:not(:disabled), .flag-button.is-flagged:focus-visible { background: var(--flag-strong-hover); }
+.flag-button:disabled { opacity: .5; cursor: default; }
+.flag-button.is-busy { cursor: progress; }
 
-.av-chart-placeholder { flex: none; height: 24px; }
+/* ---------- Bar chart of the edit distances ---------- */
+
+.av-chart {
+    --chart-bar: #c4c4c4;
+    --chart-bar-hover: #9e9e9e;
+    --chart-handle: #000000;
+
+    flex: none;
+    position: relative;
+    height: 76px;
+    margin-bottom: 12px;
+    padding-top: 12px;          /* room for the dot of the handle above the tallest bar */
+    cursor: pointer;
+    touch-action: none;         /* dragging the handle must not scroll the page on touch screens */
+    user-select: none;
+}
+
+.av-chart.is-dragging { cursor: grabbing; }
+
+.av-chart-bars {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    border-bottom: 2px solid var(--chart-bar);
+}
+
+/* equal widths, whatever the number of snapshots */
+.av-chart-bar {
+    flex: 1 1 0;
+    min-width: 0;
+    background: var(--chart-bar);
+}
+
+.av-chart:not(.is-dragging) .av-chart-bar:hover { background: var(--chart-bar-hover); }
+
+/* the black line with a dot at the top; its left side is set by answers.js */
+.av-chart-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 16px;                /* wider than the line, so it is easy to grab */
+    transform: translateX(-50%);
+    cursor: grab;
+    outline: none;
+}
+
+.av-chart.is-dragging .av-chart-handle { cursor: grabbing; }
+
+.av-chart-handle::before {      /* line */
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 0;
+    left: 50%;
+    width: 3px;
+    transform: translateX(-50%);
+    background: var(--chart-handle);
+}
+
+.av-chart-handle::after {       /* dot */
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    background: var(--chart-handle);
+}
+
+.av-chart-handle:focus-visible::after { box-shadow: 0 0 0 3px var(--purple-bg); }
 
 /* ---------- Student navigation and the student list pop-up ---------- */
 

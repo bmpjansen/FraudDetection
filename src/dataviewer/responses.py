@@ -7,6 +7,7 @@ import pickle
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+import numpy as np
 from typing import Any
 
 from bs4 import BeautifulSoup
@@ -46,6 +47,7 @@ _edit_distance_tree: dict = {}
 _names_tree: dict = {}
 _names_ids_list: list = {}
 _num_versions_tree: dict = {}
+_variance_tree: dict = {}
 
 _result_dir: Path
 _response_dir: Path
@@ -69,7 +71,7 @@ def init(response_dir: Path, results_dir: Path, user_dir: Path, ex: Executor):
     :param user_dir: the root directory of remaining files
     """
     global _user_dir, _response_tree, _edit_distance_tree, _names_tree, _names_ids_list, \
-        _result_dir, _response_dir,  _executor, _num_versions_tree
+        _result_dir, _response_dir,  _executor, _num_versions_tree, _variance_tree
 
     _user_dir = user_dir
     makedirs(user_dir, exist_ok=True)
@@ -77,7 +79,8 @@ def init(response_dir: Path, results_dir: Path, user_dir: Path, ex: Executor):
     _response_dir = response_dir
     _result_dir = results_dir
 
-    _response_tree, _edit_distance_tree, _names_tree, _names_ids_list, _num_versions_tree = construct_trees(response_dir)
+    (_response_tree, _edit_distance_tree, _names_tree,
+     _names_ids_list, _num_versions_tree, _variance_tree) = construct_trees(response_dir)
 
     logger.debug(_response_tree)
 
@@ -96,12 +99,13 @@ def init(response_dir: Path, results_dir: Path, user_dir: Path, ex: Executor):
     _executor = ex
 
 
-def construct_trees(response_dir: Path) -> tuple[dict, dict, dict, list]:
+def construct_trees(response_dir: Path) -> tuple[dict, dict, dict, list, dict, dict]:
     tree = {}
     ed_tree = {}
     versions_tree = {}
     names_ids_list = [{}, {}, {}]
     names_tree = {}
+    var_tree = {}
 
     for file_path in response_dir.glob('./*/*/*/*.pickle'):
         # Extract parts of the path
@@ -115,6 +119,7 @@ def construct_trees(response_dir: Path) -> tuple[dict, dict, dict, list]:
             tree[as_id] = {}
             ed_tree[as_id] = {}
             versions_tree[as_id] = {}
+            var_tree[as_id] = {}
             as_name = str(as_id)
             if (response_dir / str(as_id) / 'name.txt').exists():
                 with open(response_dir / str(as_id) / 'name.txt', 'r') as file:
@@ -126,6 +131,7 @@ def construct_trees(response_dir: Path) -> tuple[dict, dict, dict, list]:
             tree[as_id][ex_id] = {}
             ed_tree[as_id][ex_id] = {}
             versions_tree[as_id][ex_id] = {}
+            var_tree[as_id][ex_id] = {}
             ex_name = str(ex_id)
             if (response_dir / str(as_id) / str(ex_id) / 'name.txt').exists():
                 with open(response_dir / str(as_id) / str(ex_id) / 'name.txt', 'r') as file:
@@ -137,6 +143,7 @@ def construct_trees(response_dir: Path) -> tuple[dict, dict, dict, list]:
             tree[as_id][ex_id][q_id] = []
             ed_tree[as_id][ex_id][q_id] = {}
             versions_tree[as_id][ex_id][q_id] = {}
+            var_tree[as_id][ex_id][q_id] = {}
             q_name = str(q_id)
             if (response_dir / str(as_id) / str(ex_id) / str(q_id) / 'name.txt').exists():
                 with open(response_dir / str(as_id) / str(ex_id) / str(q_id) / 'name.txt', 'r') as file:
@@ -147,9 +154,10 @@ def construct_trees(response_dir: Path) -> tuple[dict, dict, dict, list]:
         resultdata = _read_file(_result_dir, [as_id, ex_id, q_id, resp_id], ED_DEFAULT)
         ed_tree[as_id][ex_id][q_id][resp_id] = resultdata["max"]
         versions_tree[as_id][ex_id][q_id][resp_id] = len(resultdata["edit_distances"])
+        var_tree[as_id][ex_id][q_id][resp_id] = round(np.var(resultdata["edit_distances"]), 1)
         tree[as_id][ex_id][q_id].append(resp_id)
 
-    return tree, ed_tree, names_tree, names_ids_list, versions_tree
+    return tree, ed_tree, names_tree, names_ids_list, versions_tree, var_tree
 
 
 def _update_current_index(new_index: int):
@@ -333,28 +341,20 @@ def _should_escape_html():
 def get_nr_responses() -> int:
     return len(_response_ids)
 
-
-def get_num_versions() -> list[int]:
+def get_plot_values() -> tuple[list, list, list]:
     if _response_ids is None or len(_response_ids) == 0:
-        return [0]
+        return [0], [0], [0]
     else:
         num_versions_array = []
-    
+        max_edit_distances_array = []
+        variances_array = []
+
         for id in _response_ids:
             num_versions_array.append(_num_versions_tree[id[0]][id[1]][id[2]][id[3]])
-    
-        return num_versions_array
-
-def get_all_max_edit_distances() -> list[int]:
-    if _response_ids is None or len(_response_ids) == 0:
-        return [0]
-    else:
-        max_edit_distances_array = []
-    
-        for id in _response_ids:
             max_edit_distances_array.append(_edit_distance_tree[id[0]][id[1]][id[2]][id[3]])
-    
-        return max_edit_distances_array
+            variances_array.append(_variance_tree[id[0]][id[1]][id[2]][id[3]])
+
+        return num_versions_array, max_edit_distances_array, variances_array
 
 def get_index():
     return _current_response_index
@@ -461,6 +461,12 @@ def get_max_ed() -> int:
     if _current_eds_info is None:
         return 0
     return _current_eds_info["max"]
+
+def get_variance() -> float:
+    if _current_eds_info is None:
+        return 0
+    eds = _current_eds_info["edit_distances"]
+    return round(np.var(eds),1)
 
 
 def get_tree() -> dict:

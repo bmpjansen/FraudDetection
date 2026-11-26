@@ -45,18 +45,18 @@ def construct_info(max_ed: float = None,
     if todo_html is None:
         todo_html = responses.get_html()
 
-    num_versions = responses.get_num_versions()
-
-    all_max_edit_distances = responses.get_all_max_edit_distances()
+    num_versions, all_max_edit_distances, all_variances = responses.get_plot_values()
 
     return jsonify({
         "index": resp_index,
         "n_responses": n_responses,
         "rid": rid,
         "max_ed": int(max_ed),
+        "variance": responses.get_variance(),
         "html": todo_html,
         "num_versions": num_versions,
-        "all_max_edit_distances": all_max_edit_distances
+        "all_max_edit_distances": all_max_edit_distances,
+        "all_variances": all_variances,
     })
 
 

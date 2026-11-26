@@ -4,7 +4,8 @@ document.addEventListener('DOMContentLoaded', reload, false);
 let ids;
 let responseID = -1;
 let currentIndex = -1;
-let significantEd = 0
+let significantEd = 0;
+let variance = 0;
 
 function reload() {
     simpleFetch("/api/reload", getInfo)
@@ -27,6 +28,9 @@ function processInfo(data) {
     significantEd = data["max_ed"];
     document.getElementById("sum_edit_distance_val").innerHTML = significantEd;
 
+    variance = data["variance"];
+    document.getElementById("variance_val").innerHTML = variance;
+
     document.getElementById("html_select").value = data["html"]
 
     fetchHistory()
@@ -46,6 +50,14 @@ function processInfo(data) {
 		document.getElementById("ed_histogram_div").innerHTML = ""
 		renderHistogram(data['all_max_edit_distances'], "ed_histogram_div", "max. edit distances for " + document.getElementById("eidSelect").value + " #" + document.getElementById("qidSelect").selectedIndex)
 	}
+
+    // Histogram plot of variances in student edit distances
+    if (data['all_variances'] === undefined || data['all_variances'] === "unavailable") {
+        document.getElementById("variance_plot_div").innerHTML = "Histogram of variances unavailable"
+    } else {
+        document.getElementById("variance_plot_div").innerHTML = ""
+        renderHistogram(data["all_variances"], "variance_plot_div", "variances for " + document.getElementById("eidSelect").value + " #" + document.getElementById("qidSelect").selectedIndex)
+    }
 
     // table
     if (data["csv"] !== undefined) {

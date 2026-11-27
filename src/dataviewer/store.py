@@ -167,6 +167,7 @@ def _assignment_info(assignment_dir: Path, assignment_id: int) -> dict:
         "added_at": added_at,
         "added_at_estimated": added_at_estimated,
         "course": course,
+        "retrieval_state": meta.get("retrieval_state"),
     }
 
 
@@ -406,6 +407,8 @@ def get_assignment_tree() -> dict:
             "name": info["name"],
             "added_at": info["added_at"],
             "added_at_estimated": info["added_at_estimated"],
+            # the last retrieval was interrupted or failed, so answers may be missing
+            "incomplete": info["retrieval_state"] in ("running", "failed"),
             "n_answers": sum(e["n_answers"] for e in exercises),
             "n_flags": flag_counts["total"],
             "exercises": exercises,  # in Ans id order (roughly the order they were created)
@@ -429,6 +432,28 @@ def get_assignment_tree() -> dict:
     out.sort(key=lambda c: c["first_added_at"], reverse=True)
 
     return {"courses": out}
+
+
+def has_answers(assignment_id: int) -> bool:
+    """
+    Whether the assignment is loaded, i.e. at least one answer of it is on disk.
+    """
+    assignment_dir = _response_dir / str(assignment_id)
+    for _, exercise_dir in _int_dirs(assignment_dir):
+        for _, question_dir in _int_dirs(exercise_dir):
+            if _response_files(question_dir):
+                return True
+    return False
+
+
+def assignment_name(assignment_id: int) -> str | None:
+    """
+    The name of a loaded assignment, or None if it is not on disk.
+    """
+    assignment_dir = _response_dir / str(assignment_id)
+    if not assignment_dir.is_dir():
+        return None
+    return _assignment_info(assignment_dir, assignment_id)["name"]
 
 
 def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None) -> dict:

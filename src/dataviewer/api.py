@@ -5,7 +5,8 @@ Every request carries everything it needs (ids, HTML mode), so tabs, refreshes a
 independent of each other. The old endpoints in routes.py keep working for the current UI.
 
     GET /api/assignments
-        Assignment tree grouped by course, newest first.
+        Assignment tree grouped by course, newest first (without assignments that are being fetched),
+        plus the retrievals (see GET /api/retrievals).
 
     GET /api/answers?assignment=<id>[&exercise=<id>[&question=<id>]]
         All answers in that scope (one per student per question), sorted by largest edit,
@@ -24,12 +25,23 @@ independent of each other. The old endpoints in routes.py keep working for the c
     GET /api/flags?assignment=<id>[&exercise=<id>[&question=<id>]]
         The flagged students in that scope, each with how many of their answers there are flagged
         (for the flag overview pop-up on the landing page).
+
+    POST /api/retrievals   {"api_key": "...", "assignment_id": 123, "overwrite": false}
+        Fetch an assignment from Ans and compute its edit distances in the background (see retrieval.py).
+        202 when started. 409 with code "loaded" when it is already loaded and overwrite is false,
+        "busy" when it is being fetched already. 400/502/503 with "field" when the key or id is wrong.
+
+    GET /api/retrievals
+        Running and recently finished retrievals with their progress.
+
+    DELETE /api/retrievals/<assignment>
+        Forget a finished retrieval (after its message was read).
 """
 import logging
 
 from flask import Blueprint, jsonify, request
 
-from src.dataviewer import flags, responses, store
+from src.dataviewer import flags, responses, retrieval, store
 
 api_routes = Blueprint('api_routes', __name__)
 logger = logging.getLogger(__name__)
@@ -52,7 +64,15 @@ def _optional_int(name: str) -> int | None:
 @api_routes.route("/api/assignments", methods=["GET"])
 def assignments():
     try:
-        return jsonify(store.get_assignment_tree()), 200
+        tree = store.get_assignment_tree()
+        # An assignment that is being fetched is shown as a progress card instead (its files are incomplete).
+        busy = retrieval.active_ids()
+        if busy:
+            for course in tree["courses"]:
+                course["assignments"] = [a for a in course["assignments"] if a["id"] not in busy]
+            tree["courses"] = [c for c in tree["courses"] if c["assignments"]]
+        tree["retrievals"] = retrieval.get_retrievals()
+        return jsonify(tree), 200
     except Exception as e:
         logger.exception(e)
         return _error(str(e), 500)
@@ -103,6 +123,8 @@ def answer(assignment_id: int, exercise_id: int, question_id: int, response_id: 
 
 @api_routes.route("/api/assignments/<int:assignment_id>", methods=["DELETE"])
 def delete_assignment(assignment_id: int):
+    if retrieval.is_active(assignment_id):
+        return _error("This assignment is being fetched right now. Wait until it is done.", 409)
     try:
         out = store.delete_assignment(assignment_id)
     except KeyError as e:
@@ -164,3 +186,37 @@ def flag(assignment_id: int, exercise_id: int, question_id: int, response_id: in
         return _error(f"Could not {'flag' if flagged else 'unflag'} this answer: {e}", 500)
 
     return jsonify({"flagged": flagged, "flags": out}), 200
+
+
+@api_routes.route("/api/retrievals", methods=["GET"])
+def retrievals():
+    return jsonify({"retrievals": retrieval.get_retrievals()}), 200
+
+
+@api_routes.route("/api/retrievals", methods=["POST"])
+def start_retrieval():
+    data = request.get_json(silent=True) or {}
+
+    raw_id = str(data.get("assignment_id", "")).strip()
+    if not raw_id.isdigit() or int(raw_id) <= 0:
+        return jsonify({"error": "The assignment id is the number in the Ans address of the assignment.",
+                        "code": "invalid", "field": "assignment_id"}), 400
+
+    try:
+        out = retrieval.start(str(data.get("api_key") or ""), int(raw_id), bool(data.get("overwrite")))
+    except retrieval.RetrievalError as e:
+        return jsonify(e.to_json()), e.status
+    except Exception as e:
+        logger.exception(e)
+        return _error(f"Could not start fetching: {e}", 500)
+
+    return jsonify({"retrieval": out}), 202
+
+
+@api_routes.route("/api/retrievals/<int:assignment_id>", methods=["DELETE"])
+def dismiss_retrieval(assignment_id: int):
+    try:
+        retrieval.dismiss(assignment_id)
+    except retrieval.RetrievalError as e:
+        return jsonify(e.to_json()), e.status
+    return jsonify({"retrievals": retrieval.get_retrievals()}), 200

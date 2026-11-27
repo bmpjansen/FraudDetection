@@ -11,6 +11,7 @@
     const deleteError = document.getElementById("delete-error");
     const deleteConfirm = document.getElementById("delete-confirm");
     const addDialog = document.getElementById("add-dialog");
+    const retrievalList = document.getElementById("retrieval-list");
     const flagsDialog = document.getElementById("flags-dialog");
     const flagsScopeName = document.getElementById("fd-scope-name");
     const flagsOpenAll = document.getElementById("fd-open-all");
@@ -195,6 +196,13 @@
         ].filter(Boolean).join(" · ");
 
         const actions = el("div", "assignment-actions");
+        if (assignment.incomplete) {
+            const tag = el("span", "incomplete-tag");
+            tag.title = "The last fetch of this assignment did not finish, so answers may be missing. " +
+                "Add it again to fetch it again.";
+            tag.append(svg(WARNING_ICON), document.createTextNode("Incomplete"));
+            actions.append(tag);
+        }
         const badge = flagBadge(assignment.n_flags, "large", {assignment: assignment.id, label: assignment.name});
         if (badge) actions.append(badge);
 
@@ -225,8 +233,10 @@
         const courses = (data && data.courses) || [];
 
         if (courses.length === 0) {
-            list.append(el("p", "status-message",
-                "No assignments loaded yet. Use the Add button to fetch one from Ans."));
+            const empty = el("p", "status-message empty-message",
+                "No assignments loaded yet. Use the Add button to fetch one from Ans.");
+            empty.hidden = retrievalList.querySelector(".retrieval-card") !== null;
+            list.append(empty);
             return;
         }
 
@@ -253,7 +263,9 @@
             const response = await fetch("/api/assignments", {cache: "no-store"});
             const data = await response.json().catch(function () { return null; });
             if (!response.ok) throw new Error((data && data.error) || ("server answered " + response.status));
+            renderRetrievals(data.retrievals || []);
             render(data);
+            highlightFinished();
         } catch (e) {
             showError("Could not load the assignments (" + e.message + ").");
         }
@@ -426,9 +438,354 @@
         if (event.persisted) load();
     });
 
-    // ---------------------------------------------------------------- add (placeholder)
+    // ---------------------------------------------------------------- assignments being fetched
 
-    document.getElementById("add-button").addEventListener("click", function () { addDialog.showModal(); });
+    const POLL_MS = 1500;
+    const SPINNER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" ' +
+        'stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="42 100"/></svg>';
+    const ERROR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" ' +
+        'stroke="currentColor" stroke-width="2"/><path d="M12 7v6M12 16.5v.3" stroke="currentColor" stroke-width="2.2" ' +
+        'stroke-linecap="round"/></svg>';
+
+    let pollTimer = null;
+    let running = new Set();        // assignment ids that were being fetched at the last update
+    let highlightAfterLoad = [];    // assignments that just finished: briefly highlighted after the reload
+
+    function formatElapsed(seconds) {
+        seconds = Math.max(0, Math.round(seconds || 0));
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return m + ":" + String(s).padStart(2, "0");
+    }
+
+    function countText(done, total) {
+        return Math.min(done, total) + " of " + total + (total === 1 ? " student" : " students");
+    }
+
+    function phaseText(r) {
+        switch (r.phase) {
+            case "questions": return "Looking up the questions…";
+            case "answers":
+                return r.students_total ? "Fetching answers: " + countText(r.students_fetched, r.students_total)
+                    : "Fetching answers…";
+            case "names": return "Fetching names…";
+            case "computing":
+                return r.students_total ? "Computing edit distances: " + countText(r.students_computed, r.students_total)
+                    : "Computing edit distances…";
+            default: return "Starting…";
+        }
+    }
+
+    async function dismissRetrieval(assignmentId) {
+        try {
+            await fetch("/api/retrievals/" + encodeURIComponent(assignmentId), {method: "DELETE"});
+        } catch (e) {
+            // not important: the card comes back on the next reload and can be dismissed again
+        }
+        const card = retrievalList.querySelector('[data-retrieval-id="' + assignmentId + '"]');
+        if (card) card.remove();
+        updateRetrievalGroup();
+    }
+
+    function renderRetrieval(r) {
+        const card = el("section", "card retrieval-card");
+        card.dataset.retrievalId = r.assignment_id;
+        card.classList.add(r.state === "running" ? "is-running" : (r.state === "error" ? "is-error" : "is-done"));
+
+        const header = el("div", "retrieval-header");
+        const icon = svg(r.state === "running" ? SPINNER_ICON : (r.state === "error" ? ERROR_ICON : WARNING_ICON));
+        icon.classList.add("retrieval-icon");
+
+        const title = el("h3", "assignment-name retrieval-name");
+        if (r.state === "running") {
+            title.append(el("span", "retrieval-verb", r.overwrite ? "Re-fetching " : "Adding "));
+        }
+        title.append(document.createTextNode(r.name));
+        title.title = "Ans id " + r.assignment_id;
+        header.append(icon, title);
+
+        if (r.state === "running") {
+            header.append(el("span", "retrieval-time", formatElapsed(r.elapsed)));
+            card.append(header);
+
+            const bar = el("div", "progress");
+            bar.setAttribute("role", "progressbar");
+            bar.setAttribute("aria-label", "Progress of " + r.name);
+            const fill = el("div", "progress-fill");
+            if (r.fraction === null || r.fraction === undefined) {
+                bar.classList.add("indeterminate");
+            } else {
+                const pct = Math.round(r.fraction * 100);
+                fill.style.width = pct + "%";
+                bar.setAttribute("aria-valuemin", "0");
+                bar.setAttribute("aria-valuemax", "100");
+                bar.setAttribute("aria-valuenow", String(pct));
+            }
+            bar.append(fill);
+
+            const detail = el("p", "retrieval-detail", phaseText(r));
+            card.append(bar, detail);
+            return card;
+        }
+
+        // finished with a message (an error, or a warning such as failed requests)
+        const ok = el("button", "pill-button small", r.state === "error" ? "Dismiss" : "OK");
+        ok.type = "button";
+        ok.addEventListener("click", function () { dismissRetrieval(r.assignment_id); });
+        const actions = el("div", "retrieval-actions");
+        if (r.state === "error") {
+            const retry = el("button", "pill-button small", "Try again");
+            retry.type = "button";
+            retry.addEventListener("click", function () {
+                dismissRetrieval(r.assignment_id);
+                openAddDialog(String(r.assignment_id));
+            });
+            actions.append(retry);
+        }
+        actions.append(ok);
+        header.append(actions);
+        card.append(header, el("p", "retrieval-detail", r.message || (r.state === "error" ? "Fetching failed." : "")));
+        return card;
+    }
+
+    function updateRetrievalGroup() {
+        const hasCards = retrievalList.querySelector(".retrieval-card") !== null;
+        retrievalList.hidden = !hasCards;
+        const empty = list.querySelector(".empty-message");
+        if (empty) empty.hidden = hasCards;
+    }
+
+    // Show the retrievals; reloads the tree when one finished, and polls while any is running.
+    function renderRetrievals(retrievals) {
+        // Done without anything to say: the assignment itself now shows up in the list.
+        const shown = retrievals.filter(function (r) { return r.state === "running" || r.message; });
+
+        retrievalList.replaceChildren();
+        if (shown.length > 0) {
+            const group = el("section", "course-group");
+            group.append(el("h2", "course-title", "Being fetched from Ans"));
+            shown.forEach(function (r) { group.append(renderRetrieval(r)); });
+            retrievalList.append(group);
+        }
+        updateRetrievalGroup();
+
+        const nowRunning = new Set(retrievals.filter(function (r) { return r.state === "running"; })
+            .map(function (r) { return r.assignment_id; }));
+        const finished = [...running].filter(function (id) { return !nowRunning.has(id); });
+        running = nowRunning;
+
+        clearTimeout(pollTimer);
+        pollTimer = null;
+        if (nowRunning.size > 0) pollTimer = setTimeout(poll, POLL_MS);
+
+        return finished;
+    }
+
+    async function poll() {
+        pollTimer = null;
+        try {
+            const response = await fetch("/api/retrievals", {cache: "no-store"});
+            const data = await response.json().catch(function () { return null; });
+            if (!response.ok || !data) throw new Error("server answered " + response.status);
+            const finished = renderRetrievals(data.retrievals || []);
+            if (finished.length > 0) {
+                highlightAfterLoad = finished;
+                await load();
+            }
+        } catch (e) {
+            // the server may be restarting: keep trying, a bit slower
+            clearTimeout(pollTimer);
+            pollTimer = setTimeout(poll, POLL_MS * 3);
+        }
+    }
+
+    // After a reload, briefly highlight assignments that just finished fetching and scroll to the first.
+    function highlightFinished() {
+        const ids = highlightAfterLoad;
+        highlightAfterLoad = [];
+        let first = null;
+        ids.forEach(function (id) {
+            const card = list.querySelector('.assignment[data-assignment-id="' + id + '"]');
+            if (!card) return;
+            card.classList.add("just-added");
+            setTimeout(function () { card.classList.remove("just-added"); }, 2500);
+            if (!first) first = card;
+        });
+        if (first) first.scrollIntoView({behavior: "smooth", block: "nearest"});
+    }
+
+    // ---------------------------------------------------------------- add pop-up
+
+    const addForm = document.getElementById("add-form");
+    const addKey = document.getElementById("add-api-key");
+    const addId = document.getElementById("add-assignment-id");
+    const addSubmit = document.getElementById("add-submit");
+    const addError = document.getElementById("add-error");
+    const addExists = document.getElementById("add-exists");
+    const addExistsName = document.getElementById("add-exists-name");
+    const addExistsError = document.getElementById("add-exists-error");
+    const addExistsOverwrite = document.getElementById("add-exists-overwrite");
+    const fieldErrors = {
+        api_key: {input: addKey, error: document.getElementById("add-api-key-error")},
+        assignment_id: {input: addId, error: document.getElementById("add-assignment-id-error")},
+    };
+    let addBusy = false;
+
+    function setFieldError(field, message) {
+        const f = fieldErrors[field];
+        f.error.textContent = message || "";
+        f.error.hidden = !message;
+        f.input.classList.toggle("invalid", !!message);
+        if (message) f.input.setAttribute("aria-invalid", "true"); else f.input.removeAttribute("aria-invalid");
+    }
+
+    function clearAddErrors() {
+        setFieldError("api_key", null);
+        setFieldError("assignment_id", null);
+        addError.hidden = true;
+        addExistsError.hidden = true;
+    }
+
+    // Accepts "1234567" or an Ans address such as https://ans.app/content/assignments/1234567/questions
+    function parseAssignmentId(text) {
+        text = text.trim();
+        const fromUrl = text.match(/assignments\/(\d+)/);
+        if (fromUrl) return fromUrl[1];
+        return /^\d+$/.test(text) ? text : null;
+    }
+
+    function showAddForm() {
+        addExists.hidden = true;
+        addForm.hidden = false;
+    }
+
+    function openAddDialog(assignmentId) {
+        clearAddErrors();
+        showAddForm();
+        addKey.value = "";
+        if (assignmentId !== undefined) addId.value = assignmentId;
+        addSubmit.disabled = false;
+        addSubmit.textContent = "Add";
+        addDialog.showModal();
+        addKey.focus();
+    }
+
+    function setBusy(busy, button, label) {
+        addBusy = busy;
+        addSubmit.disabled = busy;
+        addExistsOverwrite.disabled = busy;
+        if (button) button.textContent = label;
+    }
+
+    async function startRetrieval(overwrite) {
+        if (addBusy) return;
+        clearAddErrors();
+
+        const apiKey = addKey.value.trim();
+        const assignmentId = parseAssignmentId(addId.value);
+        let invalid = false;
+        if (!assignmentId) {
+            setFieldError("assignment_id", addId.value.trim() ? "Fill in the number of the assignment, or paste " +
+                "its Ans address." : "Fill in the assignment id.");
+            addId.focus();
+            invalid = true;
+        }
+        if (!apiKey) {
+            setFieldError("api_key", "Fill in your Ans API key.");
+            addKey.focus();
+            invalid = true;
+        }
+        if (invalid) return;
+
+        const button = overwrite ? addExistsOverwrite : addSubmit;
+        const label = button.textContent;
+        setBusy(true, button, "Checking with Ans…");
+
+        try {
+            const response = await fetch("/api/retrievals", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({api_key: apiKey, assignment_id: Number(assignmentId), overwrite: !!overwrite}),
+            });
+            const data = await response.json().catch(function () { return null; });
+
+            if (response.status === 409 && data && data.code === "loaded") {
+                addExistsName.textContent = data.name || ("Assignment " + assignmentId);
+                addForm.hidden = true;
+                addExists.hidden = false;
+                addExistsOverwrite.focus();
+                return;
+            }
+            if (!response.ok) {
+                const message = (data && data.error) || ("The server answered " + response.status + ".");
+                if (overwrite) {
+                    // the key or id is wrong after all: back to the form, where the error is shown
+                    showAddForm();
+                }
+                if (data && data.field && fieldErrors[data.field]) {
+                    setFieldError(data.field, message);
+                    fieldErrors[data.field].input.focus();
+                } else {
+                    addError.textContent = message;
+                    addError.hidden = false;
+                }
+                return;
+            }
+
+            // Started: the key is not kept anywhere, also not in the pop-up.
+            addKey.value = "";
+            addId.value = "";
+            addDialog.close();
+            // pick up the new progress card right away
+            clearTimeout(pollTimer);
+            running.add(data.retrieval.assignment_id);
+            await poll();
+        } catch (e) {
+            addError.textContent = "Could not reach the program (" + e.message + "). Is it still running?";
+            addError.hidden = false;
+            if (overwrite) showAddForm();
+        } finally {
+            setBusy(false, button, label);
+        }
+    }
+
+    addForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        startRetrieval(false);
+    });
+    addExistsOverwrite.addEventListener("click", function () { startRetrieval(true); });
+    document.getElementById("add-exists-back").addEventListener("click", function () {
+        clearAddErrors();
+        showAddForm();
+        addId.focus();
+    });
+
+    [addKey, addId].forEach(function (input) {
+        input.addEventListener("input", function () {
+            setFieldError(input === addKey ? "api_key" : "assignment_id", null);
+        });
+    });
+
+    addDialog.querySelectorAll(".help-button").forEach(function (button) {
+        const help = document.getElementById(button.getAttribute("aria-controls"));
+        button.addEventListener("click", function () {
+            help.hidden = !help.hidden;
+            button.setAttribute("aria-expanded", String(!help.hidden));
+        });
+    });
+
+    document.getElementById("add-dialog-close").addEventListener("click", function () { addDialog.close(); });
+    addDialog.addEventListener("click", function (event) {
+        if (event.target !== addDialog) return;
+        const box = addDialog.getBoundingClientRect();
+        const inside = event.clientX >= box.left && event.clientX <= box.right &&
+            event.clientY >= box.top && event.clientY <= box.bottom;
+        if (!inside) addDialog.close();
+    });
+    // Never keep the key around once the pop-up is closed.
+    addDialog.addEventListener("close", function () { addKey.value = ""; });
+
+    document.getElementById("add-button").addEventListener("click", function () { openAddDialog(); });
 
     load();
 })();

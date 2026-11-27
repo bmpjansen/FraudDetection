@@ -15,7 +15,18 @@ from .algorithms.edit_distance import compute_edit_distances, compute_edit_dista
 # author: Valentijn van den Berg
 
 
-def start(executor: Executor, result_directory: Path, stop_event: Event, job_queue: Queue, logger_name: str):
+def _run_and_report(on_job_done, func, *args):
+    try:
+        func(*args)
+    finally:
+        try:
+            on_job_done()
+        except Exception as e:
+            logging.getLogger().warning(f"Reporting a finished edit distance job failed: {e}")
+
+
+def start(executor: Executor, result_directory: Path, stop_event: Event, job_queue: Queue, logger_name: str,
+          on_job_done=None):
     """
     Main computation loop
 
@@ -24,6 +35,8 @@ def start(executor: Executor, result_directory: Path, stop_event: Event, job_que
     :param stop_event: event when no new items will be written to the queue.
     :param job_queue: queue to take items from.
     :param logger_name: the name of the logger to use.
+    :param on_job_done: optional callable without arguments, called after each job has finished
+                        (also when it failed), for progress reporting.
     :return:
     """
     if job_queue is None:
@@ -57,12 +70,17 @@ def start(executor: Executor, result_directory: Path, stop_event: Event, job_que
             # Batch job for (assignment_id, result_id)
             logger.debug(f"Got batch job: assignment {new_job.get('assignment_id')}, result {new_job.get('result_id')}, {len(new_job['response_paths'])} responses")
             add_to_running_jobs(1)
-            executor.submit(compute_edit_distances_batch, 'improved', new_job['response_paths'][0]['base_path'], 
-                          new_job['response_paths'], result_directory)
+            args = (compute_edit_distances_batch, 'improved', new_job['response_paths'][0]['base_path'],
+                    new_job['response_paths'], result_directory)
         else:
             # Single file job
             logger.debug(f"Got new job: {new_job['rel_file_path']}")
             add_to_running_jobs(1)
-            executor.submit(compute_edit_distances, 'improved', new_job['base_path'], new_job['rel_file_path'], result_directory)
+            args = (compute_edit_distances, 'improved', new_job['base_path'], new_job['rel_file_path'], result_directory)
+
+        if on_job_done is None:
+            executor.submit(*args)
+        else:
+            executor.submit(_run_and_report, on_job_done, *args)
 
 

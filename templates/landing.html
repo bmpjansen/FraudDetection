@@ -5,6 +5,9 @@
 {% block content %}
     <h1 class="page-title">Loaded assignments</h1>
 
+    <!-- Assignments that are being fetched from Ans (progress cards), filled by landing.js -->
+    <div id="retrieval-list" class="retrieval-list" aria-live="polite"></div>
+
     <div id="assignment-list" class="assignment-list" aria-live="polite">
         <p class="status-message">Loading assignments…</p>
     </div>
@@ -50,16 +53,66 @@
         <ul id="fd-list" class="fd-list"></ul>
     </dialog>
 
-    <!-- Placeholder until the Add pop-up exists -->
-    <dialog id="add-dialog" class="dialog">
-        <form method="dialog">
-            <h2 class="dialog-title">Add assignment</h2>
-            <p>The new Add pop-up comes in a later step. Until then you can retrieve assignments in the
-               <a href="/old">old viewer</a> (side menu on the right).</p>
+    <!-- Add assignment: fetch one assignment from Ans. The API key is only sent along, never stored. -->
+    <dialog id="add-dialog" class="dialog add-dialog" aria-labelledby="add-dialog-title">
+        <div class="fd-header">
+            <button id="add-dialog-close" class="icon-button fd-close" type="button" title="Close (Esc)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                <span class="visually-hidden">Close</span>
+            </button>
+            <h2 id="add-dialog-title" class="dialog-title">Add assignment</h2>
+        </div>
+
+        <form id="add-form" class="add-form" novalidate autocomplete="off">
+            <div class="add-field">
+                <div class="add-label-row">
+                    <label for="add-api-key" class="add-label">ANS API key</label>
+                    <button class="help-button" type="button" aria-controls="add-api-key-help" aria-expanded="false"
+                            title="What is this?">?<span class="visually-hidden"> Help for the API key</span></button>
+                </div>
+                <p id="add-api-key-help" class="add-help" hidden>
+                    Create one on <a href="https://ans.app/users/api_tokens" target="_blank" rel="noopener">ans.app/users/api_tokens</a>.
+                    It is only used to fetch this assignment and is not saved anywhere, so you fill it in every time.
+                </p>
+                <input id="add-api-key" class="add-input" type="password" autocomplete="off" spellcheck="false"
+                       data-lpignore="true" data-1p-ignore aria-describedby="add-api-key-error">
+                <p id="add-api-key-error" class="add-field-error" hidden></p>
+            </div>
+
+            <div class="add-field">
+                <div class="add-label-row">
+                    <label for="add-assignment-id" class="add-label">Assignment id</label>
+                    <button class="help-button" type="button" aria-controls="add-assignment-id-help" aria-expanded="false"
+                            title="What is this?">?<span class="visually-hidden"> Help for the assignment id</span></button>
+                </div>
+                <p id="add-assignment-id-help" class="add-help" hidden>
+                    The number in the Ans address of the assignment: for
+                    <span class="nowrap">ans.app/content/assignments/<b>1234567</b>/questions</span> it is <b>1234567</b>.
+                    You can also paste the whole address.
+                </p>
+                <input id="add-assignment-id" class="add-input" type="text" inputmode="numeric" autocomplete="off"
+                       spellcheck="false" aria-describedby="add-assignment-id-error">
+                <p id="add-assignment-id-error" class="add-field-error" hidden></p>
+            </div>
+
+            <p id="add-error" class="add-field-error" hidden></p>
+
             <div class="dialog-buttons">
-                <button value="close" class="pill-button" type="submit" autofocus>Close</button>
+                <button id="add-submit" class="pill-button primary" type="submit">Add</button>
             </div>
         </form>
+
+        <!-- Shown instead of the form when the assignment is already loaded -->
+        <div id="add-exists" class="add-exists" hidden>
+            <p><b id="add-exists-name"></b> is already loaded.</p>
+            <p>Fetching it again replaces its answers and edit distances with the current ones from Ans.
+               Your flags are kept.</p>
+            <p id="add-exists-error" class="add-field-error" hidden></p>
+            <div class="dialog-buttons">
+                <button id="add-exists-back" class="pill-button" type="button">Go back</button>
+                <button id="add-exists-overwrite" class="pill-button primary" type="button">Re-fetch and overwrite</button>
+            </div>
+        </div>
     </dialog>
 {% endblock %}
 

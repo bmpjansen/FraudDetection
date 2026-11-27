@@ -135,7 +135,12 @@ class AnsResponseFetcher:
         self._response_cache[url] = (data, headers)
         return data, headers
 
-    def fetch_unknown_names(self, response_dir: Path, base_url: str):
+    def fetch_unknown_names(self, response_dir: Path, base_url: str, assignment_ids: list[int] | None = None):
+        """
+        Fetch the names of assignments, exercises and questions that have no name.txt yet.
+
+        :param assignment_ids: only look at these assignments (default: every assignment in response_dir)
+        """
 
         logger.info("Retrieving names...")
 
@@ -148,6 +153,10 @@ class AnsResponseFetcher:
 
             # Extract parts of the path
             as_id, ex_id, q_id = file_path.parts[-3:]
+            if not (as_id.isdigit() and ex_id.isdigit() and q_id.isdigit()):
+                continue
+            if assignment_ids is not None and int(as_id) not in assignment_ids:
+                continue
             as_id = int(as_id)
             ex_id = int(ex_id)
             q_id = int(q_id)
@@ -575,7 +584,8 @@ class AnsResponseFetcher:
     def _main_loops(self, base_url: str,
                     assignment_ids: list[int] | tuple[int],
                     job_queue: Queue,
-                    stop_event: Event = None) -> tuple[int, list[str]]:
+                    stop_event: Event = None,
+                    progress=None) -> tuple[int, list[str]]:
         """
         Get all responses that are part of an assignment in 'assignment_ids' from the api at 'base_url'
 
@@ -583,6 +593,10 @@ class AnsResponseFetcher:
         :param assignment_ids: list of assignment ids to get
         :param job_queue: the queue to put the responses on after they are retrieved
         :param stop_event: the event to stop getting responses
+        :param progress: optional callable progress(event: str, **data), told about
+                         "questions" (fetching question info), "results" (total=number of students),
+                         "result_done" (one student fetched, also when it failed) and
+                         "batch_queued" (one student's answers queued for the edit distances)
 
         :return: Tuple (nr_responses_retrieved, failed), where
                  | *nr_responses_retrieved*: the total of number of responses that were received successfully.
@@ -593,6 +607,14 @@ class AnsResponseFetcher:
 
         if stop_event is None:
             stop_event = Event()
+
+        def report(event: str, **data):
+            if progress is None:
+                return
+            try:
+                progress(event, **data)
+            except Exception as e:
+                logger.warning(f"Progress report '{event}' failed: {e}")
 
         try:
             # Get the info from the api
@@ -611,6 +633,7 @@ class AnsResponseFetcher:
                     logger.warning(f"Could not write meta.json for assignment {assignment_id}. Exception: {e}")
 
                 # Pre-fetch relevant questions for this assignment
+                report("questions", assignment_id=assignment_id)
                 relevant_questions = self._get_relevant_questions(
                     base_url, assignment_id)
 
@@ -646,6 +669,7 @@ class AnsResponseFetcher:
 
                 logger.info(
                     f"Retrieved and filtered {len(result_ids)} unique results for assignment {assignment_id}.")
+                report("results", assignment_id=assignment_id, total=len(result_ids))
 
                 for result_id in result_ids:
                     if stop_event.is_set():
@@ -660,6 +684,7 @@ class AnsResponseFetcher:
 
                     if not was_successful:
                         failed.append(submission_data)
+                        report("result_done", assignment_id=assignment_id, result_id=result_id)
                         continue
                     logger.info(f"   Retrieved result {result_id}.")
 
@@ -745,6 +770,8 @@ class AnsResponseFetcher:
                         })
                         logger.info(
                             f"   Queued batch of {len(result_response_paths)} responses for assignment {assignment_id}, result {result_id}.")
+                        report("batch_queued", assignment_id=assignment_id, result_id=result_id)
+                    report("result_done", assignment_id=assignment_id, result_id=result_id)
 
                 logger.info(f"--- Finished assignment {assignment_id} ---")
         except KeyboardInterrupt:
@@ -831,7 +858,8 @@ class AnsResponseFetcher:
             base_dir: Path | str = None,
             base_out_dir: Path | str = "./out",
             paths: list[Path | str] | tuple[Path | str] = None,
-            job_queue: Queue = None) -> None:
+            job_queue: Queue = None,
+            progress=None) -> tuple[int, list]:
         """
         Query the 'base_url' endpoints for the all responses of the assignments in 'ids'
 
@@ -843,6 +871,8 @@ class AnsResponseFetcher:
                 Should be ordered as: [assignments, results, submissions, responses].
                 Default: ['./other/assignments', './other/results', './other/submissions', '.']
         :param job_queue: The job queue to use
+        :param progress: optional progress callback, see _main_loops
+        :return: (number of responses retrieved, list of failed requests)
         """
         if job_queue is None:
             raise ValueError("Job queue is None.")
@@ -861,7 +891,8 @@ class AnsResponseFetcher:
             # fetch the responses
             nr_responses_retrieved, failed = self._main_loops(base_url=base_url,
                                                               assignment_ids=assignment_ids,
-                                                              job_queue=job_queue)
+                                                              job_queue=job_queue,
+                                                              progress=progress)
         except Exception as e:
             logger.error(e.with_traceback(None))
 
@@ -873,3 +904,5 @@ class AnsResponseFetcher:
         for fail in failed:
             logger.info(f"    * {fail}")
         logger.info('')
+
+        return nr_responses_retrieved, failed

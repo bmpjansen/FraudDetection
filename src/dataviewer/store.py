@@ -95,6 +95,34 @@ def _read_name(directory: Path, fallback: str) -> tuple[str, str | None, str | N
     return fallback, None, None
 
 
+def _number_to_letters(number: int) -> str:
+    """1 -> "a", 2 -> "b", ..., 26 -> "z", 27 -> "aa" (like spreadsheet columns, but lower case)."""
+    letters = ""
+    while number > 0:
+        number, rest = divmod(number - 1, 26)
+        letters = chr(ord("a") + rest) + letters
+    return letters
+
+
+def _read_question_name(question_dir: Path, question_id: int) -> str:
+    """
+    Display name of a subquestion (an Ans question). Ans names them by their position, which is
+    almost always a number counting from 1; those are shown as letters: 1 -> "a", 2 -> "b", ...
+    Other names (already letters, or something like "2a") are kept as they are.
+    """
+    name, _, _ = _read_name(question_dir, "")
+    if not name:
+        return str(question_id)  # no name.txt: show the Ans id, never turn that into letters
+    if name.isdigit() and int(name) > 0:
+        return _number_to_letters(int(name))
+    return name
+
+
+def _question_sort_key(name: str):
+    # "a" .. "z", then "aa": shorter names first, so the letters keep the order of the numbers
+    return (len(name), _sort_key_name(name)) if name.isalpha() else (0, _sort_key_name(name))
+
+
 def _folder_created_at(directory: Path) -> datetime:
     """
     Best guess of when a folder was created, for assignments retrieved before meta.json existed.
@@ -320,7 +348,7 @@ def _load_answers(assignment_id: int) -> list[dict]:
         exercise_name, _, _ = _read_name(exercise_dir, str(exercise_id))
 
         for question_id, question_dir in _int_dirs(exercise_dir):
-            question_name, _, _ = _read_name(question_dir, str(question_id))
+            question_name = _read_question_name(question_dir, question_id)
 
             for response_id, path in _response_files(question_dir):
                 try:
@@ -377,7 +405,7 @@ def get_assignment_tree() -> dict:
             exercise_name, _, _ = _read_name(exercise_dir, str(exercise_id))
             questions = []
             for question_id, question_dir in _int_dirs(exercise_dir):
-                question_name, _, _ = _read_name(question_dir, str(question_id))
+                question_name = _read_question_name(question_dir, question_id)
                 n_answers = len(_response_files(question_dir))
                 if n_answers == 0:
                     continue
@@ -385,7 +413,7 @@ def get_assignment_tree() -> dict:
 
             if not questions:
                 continue
-            questions.sort(key=lambda q: _sort_key_name(q["name"]))
+            questions.sort(key=lambda q: _question_sort_key(q["name"]))
             exercises.append({
                 "id": exercise_id,
                 "name": exercise_name,
@@ -482,7 +510,7 @@ def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_
             question_dir = exercise_dir / str(question_id)
             if not question_dir.is_dir():
                 raise KeyError(f"Unknown question {question_id} in exercise {exercise_id}")
-            scope["question"] = {"id": question_id, "name": _read_name(question_dir, str(question_id))[0]}
+            scope["question"] = {"id": question_id, "name": _read_question_name(question_dir, question_id)}
 
     return scope
 

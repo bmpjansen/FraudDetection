@@ -2,7 +2,9 @@
 
 {% block title %}FraudDetection · Answers{% endblock %}
 
-{% block body_class %}answer-page{% endblock %}
+{# is-initial-loading: until the first answer is shown (answers.js removes it), the course name, the times and
+   the snapshots show shimmering placeholders, and the numbers that wait for the answers show dashes #}
+{% block body_class %}answer-page is-initial-loading{% endblock %}
 
 {# The answer view has no big orange header, just a thin strip (see the mockups) #}
 {% block header %}<div class="app-strip"></div>{% endblock %}
@@ -10,45 +12,43 @@
 {% block main_class %}answer-view{% endblock %}
 
 {% block content %}
-    <!-- Top: what is being looked at, and which student answer -->
+    <!-- Top: what is being looked at | edit distance (in the middle of the page) | which student answer -->
     <section class="av-top">
-        <a class="av-back icon-button" href="/" title="Back to the loaded assignments">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4"
-                      stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span class="visually-hidden">Back</span>
-        </a>
+        <div class="av-heading">
+            <a class="av-back icon-button" href="/" title="Back to the loaded assignments">
+                <svg class="icon" viewBox="0 0 39.25 40.06" aria-hidden="true"><path d="m 3,20.02 l 33.25,0" fill="none" stroke="currentColor" stroke-width="5.67" stroke-linecap="round" stroke-linejoin="round"/><path d="m 3,20.02 l 17.04,-17.02" fill="none" stroke="currentColor" stroke-width="5.67" stroke-linecap="round" stroke-linejoin="round"/><path d="m 20.04,37.05 l -17.04,-17.02" fill="none" stroke="currentColor" stroke-width="5.67" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="visually-hidden">Back</span>
+            </a>
 
-        <div class="av-title">
-            <h1 id="av-title" class="av-title-name">Loading…</h1>
-            <p class="av-course"><span id="av-course"></span><span id="av-scope" class="av-scope"></span></p>
+            <div class="av-title">
+                <h1 id="av-title" class="av-title-name">Loading…</h1>
+                <p class="av-course"><span id="av-course"><span class="skeleton-bar skeleton-line" style="--skeleton-width: 20em"></span></span></p>
+                <!-- "Only: <question / subquestion>" when the answers of a part of the assignment are shown -->
+                <p id="av-scope" class="av-scope"></p>
+            </div>
         </div>
 
         <div class="av-edit-info" aria-live="polite">
             <div class="av-largest">Largest edit: <b id="av-largest">–</b></div>
-            <div class="av-edit-tab">
-                <div>Edit distance:</div>
-                <div class="av-edit-value"><b id="av-edit">–</b><span id="av-max" class="max-badge" hidden>MAX</span></div>
-            </div>
+            <div class="av-edit-tab">Edit distance:</div>
         </div>
 
         <!-- Student navigation: answers of the scope, sorted by largest edit (↑/↓) -->
         <div class="av-students">
             <div class="av-students-label">Student answer (sorted by largest edit):</div>
             <div class="av-students-nav">
-                <span id="av-other-flagged" class="flag-badge av-other-flagged" hidden>Another answer by this student was flagged</span>
+                <span id="av-other-flagged" class="av-other-flagged" hidden>Another answer by this student was flagged</span>
                 <button id="av-student-prev" class="nav-chevron" type="button" disabled title="Previous student answer (↑)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg class="icon" viewBox="0 0 8.79 14.92" aria-hidden="true"><path d="m 3.18,7.45 l 5.22,-5.22 q 0.36,-0.37 0.36,-0.93 q 0,-0.56 -0.36,-0.93 q -0.36,-0.37 -0.93,-0.36 q -0.57,0.01 -0.93,0.36 l -6.15,6.15 q -0.20,0.20 -0.28,0.44 q -0.08,0.24 -0.09,0.49 q -0.01,0.25 0.08,0.50 q 0.09,0.25 0.29,0.42 l 6.15,6.15 q 0.37,0.36 0.93,0.36 q 0.56,0 0.93,-0.36 q 0.37,-0.37 0.37,-0.93 q 0,-0.56 -0.37,-0.93 z"/></svg>
                     <span class="visually-hidden">Previous student answer</span>
                 </button>
-                <span class="av-counter">
-                    <button id="av-student-index" class="av-counter-box av-student-index" type="button" disabled
+                <span class="av-counter av-student-counter">
+                    <button id="av-student-index" class="av-student-index" type="button" disabled
                             title="Show the list of all student answers" aria-haspopup="dialog">–</button>
-                    / <span id="av-student-count">–</span>
+                    <span>/ <span id="av-student-count">–</span></span>
                 </span>
-                <button id="av-student-next" class="nav-chevron" type="button" disabled title="Next student answer (↓)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <button id="av-student-next" class="nav-chevron" type="button" disabled title="Next student answer (↓ or Enter)">
+                    <svg class="icon" viewBox="0 0 8.78 14.91" aria-hidden="true"><path d="m 5.59,7.45 l -5.21,5.21 q -0.36,0.37 -0.36,0.93 q 0,0.56 0.36,0.93 q 0.36,0.37 0.93,0.36 q 0.57,-0.01 0.93,-0.36 l 6.15,-6.15 q 0.20,-0.20 0.28,-0.44 q 0.08,-0.24 0.09,-0.49 q 0.01,-0.25 -0.08,-0.50 q -0.09,-0.25 -0.29,-0.42 l -6.15,-6.15 q -0.37,-0.36 -0.93,-0.36 q -0.56,0 -0.93,0.36 q -0.37,0.37 -0.37,0.93 q 0,0.56 0.37,0.93 z"/></svg>
                     <span class="visually-hidden">Next student answer</span>
                 </button>
             </div>
@@ -59,13 +59,14 @@
     <section class="av-body">
         <div class="av-toolbar">
             <div id="av-question" class="av-question"></div>
-            <div class="av-gap" title="Time between the two snapshots">
-                <svg class="av-gap-arrow" viewBox="0 0 140 14" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M2 11 Q70 -2 134 7" fill="none" stroke="currentColor" stroke-width="1.3"/>
-                    <path d="M126 2.5 L135 7.5 L126 11" fill="none" stroke="currentColor" stroke-width="1.3"/>
-                </svg>
-                <span id="av-gap"></span>
+
+            <!-- Edit distance between the two snapshots and the time between them -->
+            <div class="av-gap" title="Edit distance and time between the two snapshots">
+                <div class="av-edit-value"><b id="av-edit">–</b><span id="av-max" class="max-badge" hidden>MAX</span></div>
+                <svg class="icon av-gap-arrow" viewBox="0 0 130.83 12.25" aria-hidden="true"><path d="m 1,8.25 c 42.68,-9.34 85.51,-9.99 128.83,0" fill="none" stroke="currentColor" stroke-width="1.13" stroke-linecap="round" stroke-linejoin="round"/><path d="m 129.83,8.25 l -3.22,-4.73" fill="none" stroke="currentColor" stroke-width="1.13" stroke-linecap="round" stroke-linejoin="round"/><path d="m 124.83,11.25 l 4.99,-2.99" fill="none" stroke="currentColor" stroke-width="1.13" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div id="av-gap" class="av-gap-time"></div>
             </div>
+
             <div class="av-options">
                 <label for="av-html">HTML:</label>
                 <select id="av-html" class="av-select" title="How to show the HTML of the answers">
@@ -74,14 +75,7 @@
                     <option value="Show" title="Tags shown as text">Show</option>
                 </select>
                 <button id="av-highlight" class="highlight-toggle" type="button" aria-pressed="false">
-                    <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M9 4h6M9 20h6M12 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                        <rect x="4.5" y="8" width="15" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/>
-                    </svg>
-                    <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M9 4h6M9 20h6M12 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                        <path d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
+                    <svg class="icon" viewBox="1.06 -1.37 24.53 24.53" overflow="visible" aria-hidden="true"><path d="m 12.31,19.95 l 0,-2.01 l 2.01,0 l 0,2.01 z m 0,-16.11 l 0,-2.01 l 2.01,0 l 0,2.01 z m 4.02,16.11 l 0,-2.01 l 2.01,0 l 0,2.01 z m 0,-16.11 l 0,-2.01 l 2.01,0 l 0,2.01 z m 4.02,16.11 l 0,-2.01 l 2.01,0 l 0,2.01 z m 0,-4.02 l 0,-2.01 l 2.01,0 l 0,2.01 z m 0,-4.02 l 0,-2.01 l 2.01,0 l 0,2.01 z m 0,-4.02 l 0,-2.01 l 2.01,0 l 0,2.01 z m 0,-4.02 l 0,-2.01 l 2.01,0 l 0,2.01 z m -16.11,16.11 l 0,-2.01 l 2.01,0 l 0,-14.09 l -2.01,0 l 0,-2.01 l 6.04,0 l 0,2.01 l -2.01,0 l 0,14.09 l 2.01,0 l 0,2.01 z"/><path class="slash-gap" d="m 21.32,23.13 l -19.92,-19.92" fill="none" stroke-width="2.73" stroke-linecap="round" stroke-linejoin="round"/><path class="slash" d="m 23.13,21.32 l -19.92,-19.92" fill="none" stroke-width="2.73" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     <span class="visually-hidden">Highlight copied phrases</span>
                 </button>
             </div>
@@ -89,53 +83,60 @@
 
         <div class="av-panes">
             <div class="av-pane-wrap">
-                <div id="av-time-left" class="av-time"></div>
-                <div id="av-pane-left" class="av-pane"></div>
+                <div class="av-time"><span id="av-time-left"><span class="skeleton-bar skeleton-line" style="--skeleton-width: 9em"></span></span></div>
+                <div id="av-pane-left" class="av-pane">
+                    <div class="skeleton-lines" aria-hidden="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>
+                </div>
             </div>
             <div class="av-pane-wrap">
-                <div id="av-time-right" class="av-time"></div>
-                <div id="av-pane-right" class="av-pane"></div>
+                <div class="av-time"><span id="av-time-right"><span class="skeleton-bar skeleton-line" style="--skeleton-width: 9em"></span></span></div>
+                <div id="av-pane-right" class="av-pane">
+                    <div class="skeleton-lines" aria-hidden="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>
+                </div>
             </div>
         </div>
 
         <p id="av-status" class="status-message av-status" hidden></p>
 
-        <!-- Bottom: snapshot navigation -->
+        <!-- Bottom: snapshot navigation, with the arrows in the middle of the page -->
         <div class="av-controls">
+            <button id="av-jump" class="pill-button av-jump" type="button" title="Show the snapshot with the largest edit (J)">Jump to largest edit</button>
             <div class="av-snapshot-nav">
-                <button id="av-jump" class="pill-button av-jump" type="button" title="Show the snapshot with the largest edit">Jump to largest edit</button>
-                <button id="av-first" class="round-button small" type="button" title="First snapshot">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M17 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <button id="av-first" class="round-button small" type="button" title="First snapshot (Home)">
+                    <svg class="icon" viewBox="0 0 15.09 16.35" aria-hidden="true"><path d="m 9.39,8.17 l 5.31,5.31 c 0.24,0.25 0.36,0.57 0.36,0.95 c 0,0.38 -0.12,0.69 -0.36,0.95 c -0.24,0.25 -0.56,0.37 -0.95,0.36 c -0.39,0 -0.70,-0.13 -0.95,-0.36 l -6.26,-6.26 c -0.13,-0.13 -0.23,-0.28 -0.28,-0.44 c -0.05,-0.16 -0.08,-0.33 -0.09,-0.50 c 0,-0.17 0.01,-0.34 0.08,-0.51 c 0.06,-0.17 0.16,-0.31 0.29,-0.43 l 6.26,-6.26 c 0.24,-0.25 0.56,-0.38 0.95,-0.38 c 0.38,0 0.69,0.12 0.95,0.36 c 0.25,0.25 0.38,0.57 0.38,0.95 c 0,0.38 -0.12,0.70 -0.38,0.96 z m -8.99,7.77 c -0.26,-0.25 -0.39,-0.57 -0.39,-0.96 l 0,-13.62 c 0,-0.39 0.13,-0.71 0.39,-0.96 c 0.26,-0.25 0.58,-0.38 0.96,-0.39 c 0.38,0 0.70,0.12 0.96,0.39 c 0.26,0.25 0.39,0.57 0.39,0.96 l 0,13.62 c 0,0.39 -0.13,0.71 -0.39,0.96 c -0.26,0.25 -0.58,0.38 -0.96,0.39 c -0.38,0.00 -0.70,-0.12 -0.96,-0.39 z"/></svg>
                     <span class="visually-hidden">First snapshot</span>
                 </button>
                 <button id="av-prev" class="round-button" type="button" title="Previous snapshot (←)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg class="icon" viewBox="0 0 17.32 29.41" aria-hidden="true"><path d="m 6.28,14.70 l 10.29,10.29 q 0.71,0.73 0.71,1.84 q 0,1.10 -0.71,1.84 q -0.71,0.73 -1.84,0.71 q -1.13,-0.02 -1.84,-0.71 l -12.14,-12.14 q -0.39,-0.39 -0.55,-0.87 q -0.15,-0.47 -0.18,-0.97 q -0.03,-0.50 0.15,-1.00 q 0.18,-0.50 0.58,-0.84 l 12.14,-12.14 q 0.73,-0.71 1.84,-0.71 q 1.10,0 1.84,0.71 q 0.73,0.73 0.73,1.84 q 0,1.10 -0.73,1.84 z"/></svg>
                     <span class="visually-hidden">Previous snapshot</span>
                 </button>
                 <span class="av-counter">
-                    <input id="av-snapshot" class="av-snapshot-input" type="number" min="1" value="1"
+                    <input id="av-snapshot" class="av-snapshot-input" type="number" min="1" value="" placeholder="–"
                            aria-label="Snapshot number" title="Snapshot number (Enter to go)">
-                    / <span id="av-snapshot-count">–</span>
+                    <span>/ <span id="av-snapshot-count">–</span></span>
                 </span>
                 <button id="av-next" class="round-button" type="button" title="Next snapshot (→)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg class="icon" viewBox="0 0 17.32 29.41" aria-hidden="true"><path d="m 11.03,14.70 l -10.29,10.29 q -0.71,0.73 -0.71,1.84 q 0,1.10 0.71,1.84 q 0.71,0.73 1.84,0.71 q 1.13,-0.02 1.84,-0.71 l 12.14,-12.14 q 0.39,-0.39 0.55,-0.87 q 0.15,-0.47 0.18,-0.97 q 0.03,-0.50 -0.15,-1.00 q -0.18,-0.50 -0.58,-0.84 l -12.14,-12.14 q -0.73,-0.71 -1.84,-0.71 q -1.10,0 -1.84,0.71 q -0.73,0.73 -0.73,1.84 q 0,1.10 0.73,1.84 z"/></svg>
                     <span class="visually-hidden">Next snapshot</span>
                 </button>
-                <button id="av-last" class="round-button small" type="button" title="Last snapshot">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M7 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <button id="av-last" class="round-button small" type="button" title="Last snapshot (End)">
+                    <svg class="icon" viewBox="0 0 15.09 16.35" aria-hidden="true"><path d="m 5.69,8.17 l -5.31,5.31 c -0.24,0.25 -0.36,0.57 -0.36,0.95 c 0,0.38 0.12,0.69 0.36,0.95 c 0.24,0.25 0.56,0.37 0.95,0.36 c 0.39,0 0.70,-0.13 0.95,-0.36 l 6.26,-6.26 c 0.13,-0.13 0.23,-0.28 0.28,-0.44 c 0.05,-0.16 0.08,-0.33 0.09,-0.50 c 0.00,-0.17 -0.01,-0.34 -0.08,-0.51 c -0.06,-0.17 -0.16,-0.31 -0.29,-0.43 l -6.26,-6.26 c -0.24,-0.25 -0.56,-0.38 -0.95,-0.38 c -0.38,0 -0.69,0.12 -0.95,0.36 c -0.25,0.25 -0.38,0.57 -0.38,0.95 c 0,0.38 0.12,0.70 0.38,0.96 z m 8.99,7.77 c 0.26,-0.25 0.39,-0.57 0.39,-0.96 l 0,-13.62 c 0,-0.39 -0.13,-0.71 -0.39,-0.96 c -0.26,-0.25 -0.58,-0.38 -0.96,-0.39 c -0.38,0 -0.70,0.12 -0.96,0.39 c -0.26,0.25 -0.39,0.57 -0.39,0.96 l 0,13.62 c 0,0.39 0.13,0.71 0.39,0.96 c 0.26,0.25 0.58,0.38 0.96,0.39 c 0.38,0.00 0.70,-0.12 0.96,-0.39 z"/></svg>
                     <span class="visually-hidden">Last snapshot</span>
                 </button>
             </div>
             <div class="av-controls-right">
                 <!-- Flag this student answer as possible fraud; click again to remove the flag -->
                 <button id="av-flag" class="pill-button flag-button" type="button" disabled aria-pressed="false"
-                        title="Flag this student answer as possible fraud">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4.5L17 13H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-                    <span id="av-flag-label">Flag possible fraud</span>
+                        title="Flag this student answer as possible fraud (F)">
+                    <!-- the label lies on top of an invisible copy of the longest label, so the width never changes -->
+                    <span class="flag-label">
+                        <span class="flag-label-now"><svg class="icon" viewBox="0 0 17.12 19.40" aria-hidden="true"><path d="m 2.28,11.41 l 0,6.84 q 0,0.49 -0.33,0.81 q -0.33,0.31 -0.81,0.33 q -0.47,0 -0.81,-0.33 q -0.33,-0.31 -0.33,-0.81 l 0,-17.11 q 0,-0.49 0.33,-0.81 q 0.33,-0.31 0.81,-0.33 l 8.19,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 l 0.28,1.36 l 5.24,0 q 0.49,0 0.81,0.33 q 0.31,0.33 0.33,0.81 l 0,9.12 q 0,0.47 -0.33,0.81 q -0.33,0.33 -0.81,0.33 l -5.90,0 q -0.39,0 -0.71,-0.25 q -0.31,-0.25 -0.39,-0.66 l -0.28,-1.36 z m 8.73,0 l 3.82,0 l 0,-6.84 l -5.04,0 q -0.39,0 -0.71,-0.26 q -0.31,-0.26 -0.39,-0.65 l -0.28,-1.36 l -6.10,0 l 0,6.84 l 7.33,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 z m -2.45,-4.56 z"/></svg><span id="av-flag-label">Flag possible fraud</span></span>
+                        <span class="flag-label-sizer" aria-hidden="true"><svg class="icon" viewBox="0 0 17.12 19.40" aria-hidden="true"><path d="m 2.28,11.41 l 0,6.84 q 0,0.49 -0.33,0.81 q -0.33,0.31 -0.81,0.33 q -0.47,0 -0.81,-0.33 q -0.33,-0.31 -0.33,-0.81 l 0,-17.11 q 0,-0.49 0.33,-0.81 q 0.33,-0.31 0.81,-0.33 l 8.19,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 l 0.28,1.36 l 5.24,0 q 0.49,0 0.81,0.33 q 0.31,0.33 0.33,0.81 l 0,9.12 q 0,0.47 -0.33,0.81 q -0.33,0.33 -0.81,0.33 l -5.90,0 q -0.39,0 -0.71,-0.25 q -0.31,-0.25 -0.39,-0.66 l -0.28,-1.36 z m 8.73,0 l 3.82,0 l 0,-6.84 l -5.04,0 q -0.39,0 -0.71,-0.26 q -0.31,-0.26 -0.39,-0.65 l -0.28,-1.36 l -6.10,0 l 0,6.84 l 7.33,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 z m -2.45,-4.56 z"/></svg>Flag possible fraud</span>
+                    </span>
                 </button>
                 <a id="av-to-ans" class="pill-button" href="#" target="_blank" rel="noopener" title="Open this student's result in Ans">
                     To ANS
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg class="icon" viewBox="0 0 15.70 15.70" aria-hidden="true"><path d="m 1.74,15.70 q -0.72,0 -1.22,-0.51 q -0.50,-0.51 -0.51,-1.22 l 0,-12.21 q 0,-0.72 0.51,-1.22 q 0.51,-0.50 1.22,-0.51 l 5.23,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 l -5.23,0 l 0,12.21 l 12.21,0 l 0,-5.23 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,5.23 q 0,0.71 -0.51,1.22 q -0.51,0.51 -1.22,0.51 z m 12.21,-12.73 l -7.50,7.50 q -0.24,0.24 -0.61,0.24 q -0.36,0 -0.61,-0.24 q -0.24,-0.24 -0.23,-0.61 q 0,-0.36 0.24,-0.61 l 7.49,-7.50 l -2.26,0 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 l 4.36,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,4.36 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 z"/></svg>
                 </a>
             </div>
         </div>
@@ -153,8 +154,8 @@
     <!-- Pop-up with all student answers of the scope; click one to open it -->
     <dialog id="student-dialog" class="dialog student-dialog" aria-labelledby="student-dialog-title">
         <div class="sl-header">
-            <button id="student-dialog-close" class="icon-button sl-close" type="button" title="Close (Esc)">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <button id="student-dialog-close" class="icon-button dialog-close" type="button" title="Close (Esc)">
+                <svg class="icon" viewBox="0 0 25.12 25.12" aria-hidden="true"><path d="m 23.11,23.11 l -21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/><path d="m 2,23.11 l 21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="visually-hidden">Close</span>
             </button>
             <h2 id="student-dialog-title" class="dialog-title">Student answers (sorted by largest edit)</h2>

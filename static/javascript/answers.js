@@ -68,6 +68,7 @@
         requestId: 0,        // to ignore answers to outdated requests
         flags: [],           // all flags of the assignment, also outside the scope (see flags.py)
         flagBusy: false,     // a flag is being saved
+        otherFlaggedPulsedFor: null,   // the answer for which "Another answer ... was flagged" last pulsed
     };
 
     // ---------------------------------------------------------------- settings remembered per browser
@@ -107,6 +108,10 @@
             if (document.querySelector("dialog[open]")) return;
             const target = event.target;
             if (target && (target.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))) return;
+            // Enter on a button or link reached with the keyboard (Tab) presses that button, as usual;
+            // after a mouse click on it, Enter is the shortcut again
+            if (event.key === "Enter" && target && target.closest && target.closest("button, a, [tabindex]")
+                && target.matches(":focus-visible")) return;
             const shortcut = this._map.get(event.key);
             if (!shortcut) return;
             event.preventDefault();
@@ -132,10 +137,10 @@
             `${pad(date.getHours())}:${pad(date.getMinutes())}`;
     }
 
-    // "+30s", "+4m 10s", "+2h 5m", "+3d 4h"
+    // "+ 30s", "+ 4m 10s", "+ 2h 5m", "+ 3d 4h"
     function formatGap(ms) {
         let s = Math.round(ms / 1000);
-        const sign = s < 0 ? "−" : "+";
+        const sign = s < 0 ? "− " : "+ ";
         s = Math.abs(s);
         const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, sec = s % 60;
         if (d) return `${sign}${d}d${h ? ` ${h}h` : ""}`;
@@ -215,7 +220,7 @@
         if (!snapshot) return;
 
         if (snapshot.number === 0) {
-            timeLabel.textContent = snapshot.is_template ? "Predefined answer (snapshot 0)" : "Empty (snapshot 0)";
+            timeLabel.textContent = snapshot.is_template ? "Predefined answer" : "Empty";
         } else {
             const date = parseTime(snapshot.timestamp);
             timeLabel.textContent = date ? formatTime(date) : "Unknown time";
@@ -354,16 +359,18 @@
     function buildChart() {
         const snapshots = state.answer.snapshots.slice(1);
         const largest = Math.max(0, ...snapshots.map((s) => s.edit_distance || 0));
-        const bars = snapshots.map((snapshot) => {
-            const bar = document.createElement("div");
-            bar.className = "av-chart-bar";
+        const columns = snapshots.map((snapshot) => {
+            // The column is as high as the chart, so the bar lights up wherever a click would go to it
+            const column = element("div", "av-chart-col");
+            const bar = element("div", "av-chart-bar");
             const ed = snapshot.edit_distance;
-            bar.style.height = largest && ed ? `${100 * ed / largest}%` : "0";
-            bar.title = `Snapshot ${snapshot.number}: ` +
+            bar.style.setProperty("--h", largest && ed ? String(ed / largest) : "0");
+            column.title = `Snapshot ${snapshot.number}: ` +
                 (ed === null || ed === undefined ? "edit distance not computed" : `edit distance ${ed}`);
-            return bar;
+            column.append(bar);
+            return column;
         });
-        ui.chartBars.replaceChildren(...bars);
+        ui.chartBars.replaceChildren(...columns);
     }
 
     // Put the black line in the middle of the bar of the snapshot shown on the right
@@ -412,14 +419,6 @@
     ui.chart.addEventListener("pointercancel", stopDragging);
     ui.chart.addEventListener("lostpointercapture", stopDragging);
 
-    // ←/→ already work everywhere; Home/End too while the line has keyboard focus
-    ui.chartHandle.addEventListener("keydown", (event) => {
-        if (event.key === "Home") actions.first();
-        else if (event.key === "End") actions.last();
-        else return;
-        event.preventDefault();
-    });
-
     // ---------------------------------------------------------------- actions
 
     function goTo(n) {
@@ -461,6 +460,10 @@
 
     shortcuts.register("ArrowLeft", "Previous snapshot", actions.previous);
     shortcuts.register("ArrowRight", "Next snapshot", actions.next);
+    shortcuts.register("Home", "First snapshot", actions.first);
+    shortcuts.register("End", "Last snapshot", actions.last);
+    shortcuts.register("j", "Jump to the largest edit", actions.jumpToLargest);
+    shortcuts.register("J", "Jump to the largest edit", actions.jumpToLargest);
 
     // ---------------------------------------------------------------- flags
 
@@ -495,10 +498,19 @@
         ui.flag.setAttribute("aria-pressed", String(flagged));
         ui.flagLabel.textContent = flagged ? "Flagged" : "Flag possible fraud";
         ui.flag.title = flagged
-            ? "This student answer is flagged as possible fraud. Click to remove the flag."
-            : "Flag this student answer as possible fraud";
+            ? "This student answer is flagged as possible fraud. Click to remove the flag (F)."
+            : "Flag this student answer as possible fraud (F)";
 
-        ui.otherFlagged.hidden = !answer || !otherAnswerFlagged(answer);
+        const otherFlagged = Boolean(answer) && otherAnswerFlagged(answer);
+        ui.otherFlagged.hidden = !otherFlagged;
+        // a red pulse draws attention to it, once, when another student answer with it is opened
+        const pulseFor = otherFlagged ? answerKey(answer) : null;
+        if (pulseFor !== null && pulseFor !== state.otherFlaggedPulsedFor) {
+            ui.otherFlagged.classList.remove("is-pulsing");
+            void ui.otherFlagged.offsetWidth; // restart the animation
+            ui.otherFlagged.classList.add("is-pulsing");
+        }
+        state.otherFlaggedPulsedFor = pulseFor;
 
         for (const flag of ui.studentList.querySelectorAll(".sl-flag")) {
             const summary = state.answers[Number(flag.dataset.index)];
@@ -526,6 +538,8 @@
     }
 
     ui.flag.addEventListener("click", toggleFlag);
+    shortcuts.register("f", "Flag or unflag this student answer", toggleFlag);
+    shortcuts.register("F", "Flag or unflag this student answer", toggleFlag);
 
     // ---------------------------------------------------------------- student answers
 
@@ -546,26 +560,24 @@
     ui.studentNext.addEventListener("click", studentActions.next);
     shortcuts.register("ArrowUp", "Previous student answer", studentActions.previous);
     shortcuts.register("ArrowDown", "Next student answer", studentActions.next);
+    shortcuts.register("Enter", "Next student answer", studentActions.next);
 
-    function svgIcon(pathData) {
+    // Filled icon (Material Symbols, rounded, as in the mockups); its colour is the text colour
+    function svgIcon(icon) {
         const ns = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("viewBox", icon.viewBox);
+        svg.setAttribute("class", "icon");
         svg.setAttribute("aria-hidden", "true");
         const path = document.createElementNS(ns, "path");
-        path.setAttribute("d", pathData);
-        path.setAttribute("fill", "none");
-        path.setAttribute("stroke", "currentColor");
-        path.setAttribute("stroke-width", "1.8");
-        path.setAttribute("stroke-linecap", "round");
-        path.setAttribute("stroke-linejoin", "round");
+        path.setAttribute("d", icon.d);
         svg.append(path);
         return svg;
     }
 
-    const ICON_PERSON = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5";
-    const ICON_QUESTION = "M8 4H6v17h12V4h-2M9 3h6v3H9zM9 11h6M9 15h6";
-    const ICON_FLAG = "M5 21V4h12l-2.5 4.5L17 13H5";
+    const ICON_PERSON = {viewBox: "0 0 16.00 16.00", d: "m 5.17,6.83 q -1.17,-1.17 -1.17,-2.82 q 0,-1.65 1.17,-2.82 q 1.18,-1.17 2.82,-1.18 q 1.64,0 2.82,1.18 q 1.18,1.19 1.16,2.82 q -0.01,1.62 -1.16,2.82 q -1.14,1.19 -2.82,1.17 q -1.68,0 -2.82,-1.17 z m -5.17,7.17 l 0,-0.80 q 0,-0.85 0.44,-1.56 q 0.44,-0.70 1.16,-1.09 q 1.54,-0.78 3.14,-1.15 q 1.60,-0.38 3.25,-0.39 q 1.64,0 3.25,0.39 q 1.59,0.39 3.14,1.15 q 0.72,0.38 1.16,1.09 q 0.44,0.70 0.44,1.56 l 0,0.80 q 0,0.81 -0.59,1.40 q -0.58,0.59 -1.40,0.59 l -12.00,0 q -0.82,0 -1.40,-0.59 q -0.59,-0.58 -0.59,-1.40 z m 2.00,0 l 12.00,0 l 0,-0.80 q 0,-0.27 -0.13,-0.49 q -0.13,-0.22 -0.35,-0.35 q -1.35,-0.67 -2.72,-1.00 q -1.37,-0.32 -2.77,-0.34 q -1.40,0 -2.77,0.34 q -1.35,0.34 -2.72,1.00 q -0.21,0.13 -0.35,0.35 q -0.13,0.22 -0.13,0.49 z m 7.40,-8.59 q 0.59,-0.58 0.59,-1.40 q 0,-0.82 -0.59,-1.41 q -0.58,-0.58 -1.40,-0.58 q -0.82,0 -1.40,0.58 q -0.59,0.58 -0.59,1.41 q 0,0.81 0.59,1.40 q 0.58,0.58 1.40,0.58 q 0.82,0 1.40,-0.58 z m -1.40,-1.40 z m 0,10.00 z"};
+    const ICON_QUESTION = {viewBox: "0 0 16.16 17.96", d: "m 1.79,17.95 q -0.74,0 -1.26,-0.52 q -0.52,-0.52 -0.52,-1.26 l 0,-12.57 q 0,-0.74 0.52,-1.26 q 0.52,-0.52 1.26,-0.52 l 3.77,0 q 0.28,-0.80 0.97,-1.30 q 0.69,-0.49 1.53,-0.49 q 0.84,0 1.53,0.49 q 0.69,0.49 0.97,1.30 l 3.77,0 q 0.74,0 1.26,0.52 q 0.52,0.52 0.52,1.26 l 0,12.57 q 0,0.73 -0.52,1.26 q -0.52,0.52 -1.26,0.52 z m 0,-1.79 l 12.57,0 l 0,-12.57 l -12.57,0 z m 2.69,-1.79 l 4.48,0 q 0.38,0 0.63,-0.26 q 0.26,-0.25 0.26,-0.63 q 0,-0.38 -0.26,-0.63 q -0.26,-0.25 -0.63,-0.26 l -4.48,0 q -0.37,0 -0.63,0.26 q -0.26,0.26 -0.26,0.63 q 0,0.37 0.26,0.63 q 0.26,0.26 0.63,0.26 z m 0,-3.59 l 7.18,0 q 0.38,0 0.63,-0.26 q 0.26,-0.25 0.26,-0.63 q 0,-0.38 -0.26,-0.63 q -0.26,-0.25 -0.63,-0.26 l -7.18,0 q -0.37,0 -0.63,0.26 q -0.26,0.26 -0.26,0.63 q 0,0.37 0.26,0.63 q 0.26,0.26 0.63,0.26 z m 0,-3.59 l 7.18,0 q 0.38,0 0.63,-0.26 q 0.25,-0.26 0.26,-0.63 q 0,-0.38 -0.26,-0.63 q -0.26,-0.25 -0.63,-0.26 l -7.18,0 q -0.37,0 -0.63,0.26 q -0.26,0.26 -0.26,0.63 q 0,0.37 0.26,0.63 q 0.26,0.26 0.63,0.26 z m 4.07,-4.45 q 0.18,-0.18 0.18,-0.48 q 0,-0.29 -0.18,-0.48 q -0.18,-0.18 -0.48,-0.18 q -0.29,0 -0.48,0.18 q -0.18,0.18 -0.18,0.48 q 0,0.28 0.18,0.48 q 0.18,0.19 0.48,0.18 q 0.29,0 0.48,-0.18 z m -6.76,13.43 l 0,-12.57 z"};
+    const ICON_FLAG = {viewBox: "0 0 17.12 19.40", d: "m 2.28,11.41 l 0,6.84 q 0,0.49 -0.33,0.81 q -0.33,0.31 -0.81,0.33 q -0.47,0 -0.81,-0.33 q -0.33,-0.31 -0.33,-0.81 l 0,-17.11 q 0,-0.49 0.33,-0.81 q 0.33,-0.31 0.81,-0.33 l 8.19,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 l 0.28,1.36 l 5.24,0 q 0.49,0 0.81,0.33 q 0.31,0.33 0.33,0.81 l 0,9.12 q 0,0.47 -0.33,0.81 q -0.33,0.33 -0.81,0.33 l -5.90,0 q -0.39,0 -0.71,-0.25 q -0.31,-0.25 -0.39,-0.66 l -0.28,-1.36 z m 8.73,0 l 3.82,0 l 0,-6.84 l -5.04,0 q -0.39,0 -0.71,-0.26 q -0.31,-0.26 -0.39,-0.65 l -0.28,-1.36 l -6.10,0 l 0,6.84 l 7.33,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 z m -2.45,-4.56 z"};
 
     function element(tag, className, text) {
         const node = document.createElement(tag);
@@ -583,7 +595,10 @@
             button.type = "button";
             button.dataset.index = index;
 
-            button.append(element("span", "sl-nr", index + 1));
+            // the number gets smaller when it has many digits, so it stays inside its square
+            const nr = element("span", "sl-nr", index + 1);
+            nr.style.setProperty("--digits", String(index + 1).length);
+            button.append(nr);
 
             const who = element("span", "sl-who");
             const user = element("span", "sl-user");
@@ -597,7 +612,7 @@
             user.append(flag);
             const where = element("span", "sl-where");
             where.append(svgIcon(ICON_QUESTION),
-                element("span", "", `${answer.exercise_name} > Question ${answer.question_name}`));
+                element("span", "", `${answer.exercise_name} • Question ${answer.question_name}`));
             who.append(user, where);
             button.append(who);
 
@@ -715,7 +730,7 @@
         if (scope.question) parts.push(`Question ${scope.question.name}`);
         ui.scope.textContent = parts.length ? `Only: ${parts.join(" • ")}` : "";
         ui.course.textContent = courseLabel(scope.course);
-        document.title = `FraudDetection · ${[scope.assignment.name, ...parts].join(" · ")}`;
+        document.title = `FraudDetection · ${[scope.assignment.name, ...parts].join(" • ")}`;
     }
 
     // Load answer `index` of the scope and show snapshot `n` (default: 1)
@@ -750,8 +765,21 @@
         }
     }
 
+    // The placeholders shimmer until the first answer is shown (or it is clear there is none)
+    function doneInitialLoading() {
+        document.body.classList.remove("is-initial-loading");
+    }
+
     async function init() {
         renderHtmlControls();
+        try {
+            await initAnswers();
+        } finally {
+            doneInitialLoading();
+        }
+    }
+
+    async function initAnswers() {
         const scope = scopeFromUrl();
         if (!scope.assignment) {
             ui.title.textContent = "No assignment chosen";

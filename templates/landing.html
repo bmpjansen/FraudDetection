@@ -14,7 +14,7 @@
 
     <div class="add-bar">
         <button id="add-button" class="add-button" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <svg class="icon" viewBox="0 0 24.64 24.64" aria-hidden="true"><path d="m 10.55,14.07 l -8.79,0 q -0.73,0 -1.24,-0.51 q -0.51,-0.49 -0.51,-1.24 q 0,-0.75 0.51,-1.24 q 0.51,-0.49 1.24,-0.51 l 8.79,0 l 0,-8.79 q 0,-0.75 0.51,-1.24 q 0.51,-0.49 1.24,-0.51 q 0.73,-0.01 1.24,0.51 q 0.51,0.52 0.51,1.24 l 0,8.79 l 8.79,0 q 0.75,0 1.24,0.51 q 0.49,0.51 0.51,1.24 q 0.01,0.73 -0.51,1.24 q -0.52,0.51 -1.24,0.51 l -8.79,0 l 0,8.79 q 0,0.75 -0.51,1.24 q -0.51,0.49 -1.24,0.51 q -0.73,0.01 -1.24,-0.51 q -0.51,-0.49 -0.51,-1.24 z"/></svg>
             Add
         </button>
     </div>
@@ -36,28 +36,35 @@
     <!-- Flagged students of an assignment, question or subquestion (opened from a flag badge) -->
     <dialog id="flags-dialog" class="dialog flags-dialog" aria-labelledby="flags-dialog-title">
         <div class="fd-header">
-            <button id="flags-dialog-close" class="icon-button fd-close" type="button" title="Close (Esc)">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <button id="flags-dialog-close" class="icon-button dialog-close" type="button" title="Close (Esc)">
+                <svg class="icon" viewBox="0 0 25.12 25.12" aria-hidden="true"><path d="m 23.11,23.11 l -21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/><path d="m 2,23.11 l 21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="visually-hidden">Close</span>
             </button>
-            <h2 id="flags-dialog-title" class="dialog-title">Flagged students</h2>
+            <h2 id="flags-dialog-title" class="dialog-title">Flagged students<span id="fd-count"></span></h2>
         </div>
         <div class="fd-scope">
-            <span id="fd-scope-name" class="fd-scope-name"></span>
-            <button id="fd-open-all" class="pill-button fd-ans-button" type="button" disabled>
-                Open all in ANS
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
-            </button>
+            <p id="fd-scope-name" class="fd-scope-name"></p>
+            <p id="fd-scope-sub" class="fd-scope-sub" hidden></p>
         </div>
-        <p id="fd-status" class="fd-status" role="status" hidden></p>
-        <ul id="fd-list" class="fd-list"></ul>
+        <!-- one grid for "Open all in ANS" and the rows: student id | Open in ANS | n flags,
+             so "Open all in ANS" lines up with the "Open in ANS" buttons -->
+        <div class="fd-table">
+            <p id="fd-status" class="fd-status" role="status" hidden></p>
+            <div class="fd-open-all-row">
+                <button id="fd-open-all" class="pill-button fd-ans-button" type="button" disabled>
+                    Open all in ANS
+                    <svg class="icon" viewBox="0 0 15.70 15.70" aria-hidden="true"><path d="m 1.74,15.70 q -0.72,0 -1.22,-0.51 q -0.50,-0.51 -0.51,-1.22 l 0,-12.21 q 0,-0.72 0.51,-1.22 q 0.51,-0.50 1.22,-0.51 l 5.23,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 l -5.23,0 l 0,12.21 l 12.21,0 l 0,-5.23 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,5.23 q 0,0.71 -0.51,1.22 q -0.51,0.51 -1.22,0.51 z m 12.21,-12.73 l -7.50,7.50 q -0.24,0.24 -0.61,0.24 q -0.36,0 -0.61,-0.24 q -0.24,-0.24 -0.23,-0.61 q 0,-0.36 0.24,-0.61 l 7.49,-7.50 l -2.26,0 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 l 4.36,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,4.36 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 z"/></svg>
+                </button>
+            </div>
+            <ul id="fd-list" class="fd-list"></ul>
+        </div>
     </dialog>
 
     <!-- Add assignment: fetch one assignment from Ans. The API key is only sent along, never stored. -->
     <dialog id="add-dialog" class="dialog add-dialog" aria-labelledby="add-dialog-title">
         <div class="fd-header">
-            <button id="add-dialog-close" class="icon-button fd-close" type="button" title="Close (Esc)">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <button id="add-dialog-close" class="icon-button dialog-close" type="button" title="Close (Esc)">
+                <svg class="icon" viewBox="0 0 25.12 25.12" aria-hidden="true"><path d="m 23.11,23.11 l -21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/><path d="m 2,23.11 l 21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="visually-hidden">Close</span>
             </button>
             <h2 id="add-dialog-title" class="dialog-title">Add assignment</h2>
@@ -68,7 +75,7 @@
                 <div class="add-label-row">
                     <label for="add-api-key" class="add-label">ANS API key</label>
                     <button class="help-button" type="button" aria-controls="add-api-key-help" aria-expanded="false"
-                            title="What is this?">?<span class="visually-hidden"> Help for the API key</span></button>
+                            title="What is this?"><svg class="icon" viewBox="0 0 15.00 15.00" aria-hidden="true"><path d="m 8.13,11.72 q 0.26,-0.26 0.26,-0.66 q 0,-0.39 -0.26,-0.66 q -0.27,-0.26 -0.66,-0.26 q -0.39,0 -0.66,0.26 q -0.26,0.27 -0.26,0.66 q 0,0.39 0.26,0.66 q 0.27,0.27 0.66,0.27 q 0.39,0 0.66,-0.27 z m -0.63,3.26 q -1.55,0 -2.92,-0.59 q -1.36,-0.59 -2.37,-1.60 q -1.01,-1.00 -1.60,-2.37 q -0.59,-1.37 -0.59,-2.92 q 0,-1.56 0.59,-2.92 q 0.59,-1.37 1.60,-2.37 q 1.01,-1.02 2.37,-1.60 q 1.37,-0.59 2.92,-0.59 q 1.55,0 2.92,0.59 q 1.37,0.59 2.37,1.60 q 1.01,1.01 1.60,2.37 q 0.59,1.36 0.59,2.92 q 0,1.56 -0.59,2.92 q -0.59,1.36 -1.60,2.37 q -1.01,1.01 -2.37,1.60 q -1.36,0.59 -2.92,0.59 z m 0,-1.49 q 2.51,0 4.25,-1.74 q 1.74,-1.73 1.73,-4.25 q 0,-2.52 -1.73,-4.25 q -1.73,-1.74 -4.25,-1.74 q -2.52,0 -4.25,1.74 q -1.72,1.73 -1.74,4.25 q -0.02,2.52 1.74,4.25 q 1.76,1.74 4.25,1.74 z m 0,-6.00 z m 0.07,-3.22 q 0.47,0 0.81,0.30 q 0.34,0.30 0.34,0.75 q 0,0.41 -0.25,0.72 q -0.25,0.31 -0.56,0.60 q -0.42,0.37 -0.75,0.82 q -0.32,0.45 -0.32,1.02 q 0,0.26 0.19,0.44 q 0.19,0.17 0.45,0.17 q 0.28,0 0.48,-0.18 q 0.19,-0.18 0.25,-0.47 q 0.07,-0.39 0.33,-0.70 q 0.26,-0.30 0.56,-0.59 q 0.43,-0.41 0.74,-0.90 q 0.30,-0.48 0.30,-1.08 q 0,-0.95 -0.78,-1.56 q -0.78,-0.61 -1.80,-0.60 q -0.71,0 -1.35,0.30 q -0.64,0.30 -0.98,0.92 q -0.13,0.22 -0.08,0.47 q 0.04,0.24 0.25,0.38 q 0.26,0.15 0.54,0.09 q 0.28,-0.06 0.47,-0.31 q 0.20,-0.28 0.50,-0.43 q 0.30,-0.15 0.64,-0.15 z"/></svg><span class="visually-hidden"> Help for the API key</span></button>
                 </div>
                 <p id="add-api-key-help" class="add-help" hidden>
                     Create one on <a href="https://ans.app/users/api_tokens" target="_blank" rel="noopener">ans.app/users/api_tokens</a>.
@@ -83,7 +90,7 @@
                 <div class="add-label-row">
                     <label for="add-assignment-id" class="add-label">Assignment id</label>
                     <button class="help-button" type="button" aria-controls="add-assignment-id-help" aria-expanded="false"
-                            title="What is this?">?<span class="visually-hidden"> Help for the assignment id</span></button>
+                            title="What is this?"><svg class="icon" viewBox="0 0 15.00 15.00" aria-hidden="true"><path d="m 8.13,11.72 q 0.26,-0.26 0.26,-0.66 q 0,-0.39 -0.26,-0.66 q -0.27,-0.26 -0.66,-0.26 q -0.39,0 -0.66,0.26 q -0.26,0.27 -0.26,0.66 q 0,0.39 0.26,0.66 q 0.27,0.27 0.66,0.27 q 0.39,0 0.66,-0.27 z m -0.63,3.26 q -1.55,0 -2.92,-0.59 q -1.36,-0.59 -2.37,-1.60 q -1.01,-1.00 -1.60,-2.37 q -0.59,-1.37 -0.59,-2.92 q 0,-1.56 0.59,-2.92 q 0.59,-1.37 1.60,-2.37 q 1.01,-1.02 2.37,-1.60 q 1.37,-0.59 2.92,-0.59 q 1.55,0 2.92,0.59 q 1.37,0.59 2.37,1.60 q 1.01,1.01 1.60,2.37 q 0.59,1.36 0.59,2.92 q 0,1.56 -0.59,2.92 q -0.59,1.36 -1.60,2.37 q -1.01,1.01 -2.37,1.60 q -1.36,0.59 -2.92,0.59 z m 0,-1.49 q 2.51,0 4.25,-1.74 q 1.74,-1.73 1.73,-4.25 q 0,-2.52 -1.73,-4.25 q -1.73,-1.74 -4.25,-1.74 q -2.52,0 -4.25,1.74 q -1.72,1.73 -1.74,4.25 q -0.02,2.52 1.74,4.25 q 1.76,1.74 4.25,1.74 z m 0,-6.00 z m 0.07,-3.22 q 0.47,0 0.81,0.30 q 0.34,0.30 0.34,0.75 q 0,0.41 -0.25,0.72 q -0.25,0.31 -0.56,0.60 q -0.42,0.37 -0.75,0.82 q -0.32,0.45 -0.32,1.02 q 0,0.26 0.19,0.44 q 0.19,0.17 0.45,0.17 q 0.28,0 0.48,-0.18 q 0.19,-0.18 0.25,-0.47 q 0.07,-0.39 0.33,-0.70 q 0.26,-0.30 0.56,-0.59 q 0.43,-0.41 0.74,-0.90 q 0.30,-0.48 0.30,-1.08 q 0,-0.95 -0.78,-1.56 q -0.78,-0.61 -1.80,-0.60 q -0.71,0 -1.35,0.30 q -0.64,0.30 -0.98,0.92 q -0.13,0.22 -0.08,0.47 q 0.04,0.24 0.25,0.38 q 0.26,0.15 0.54,0.09 q 0.28,-0.06 0.47,-0.31 q 0.20,-0.28 0.50,-0.43 q 0.30,-0.15 0.64,-0.15 z"/></svg><span class="visually-hidden"> Help for the assignment id</span></button>
                 </div>
                 <p id="add-assignment-id-help" class="add-help" hidden>
                     The number in the Ans address of the assignment: for
@@ -98,7 +105,7 @@
             <p id="add-error" class="add-field-error" hidden></p>
 
             <div class="dialog-buttons">
-                <button id="add-submit" class="pill-button primary" type="submit">Add</button>
+                <button id="add-submit" class="add-button-small" type="submit">Add</button>
             </div>
         </form>
 
@@ -110,7 +117,7 @@
             <p id="add-exists-error" class="add-field-error" hidden></p>
             <div class="dialog-buttons">
                 <button id="add-exists-back" class="pill-button" type="button">Go back</button>
-                <button id="add-exists-overwrite" class="pill-button primary" type="button">Re-fetch and overwrite</button>
+                <button id="add-exists-overwrite" class="add-button-small" type="button">Re-fetch and overwrite</button>
             </div>
         </div>
     </dialog>

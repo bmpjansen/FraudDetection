@@ -14,9 +14,11 @@
     const retrievalList = document.getElementById("retrieval-list");
     const flagsDialog = document.getElementById("flags-dialog");
     const flagsScopeName = document.getElementById("fd-scope-name");
+    const flagsScopeSub = document.getElementById("fd-scope-sub");
     const flagsOpenAll = document.getElementById("fd-open-all");
     const flagsStatus = document.getElementById("fd-status");
     const flagsList = document.getElementById("fd-list");
+    const flagsCount = document.getElementById("fd-count");   // " (n)" after "Flagged students"
 
     let pendingDelete = null; // assignment waiting for confirmation
     let flagsRequest = 0;     // number of the latest flag overview request (older answers are ignored)
@@ -57,16 +59,15 @@
         return wrapper.firstElementChild;
     }
 
-    const FLAG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5" ' +
-        'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-    const BIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" ' +
-        'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-    const PERSON_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" ' +
-        'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-    const WARNING_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5L2.5 20h19L12 3.5zM12 10v4.5M12 17.2v.3" ' +
-        'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-    const EXTERNAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" ' +
-        'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+    // Icons of the mockups (Material Symbols, rounded), filled with the text colour
+    const FLAG_ICON = '<svg class="icon flag-icon" viewBox="0 0 17.12 19.40" aria-hidden="true"><path d="m 2.28,11.41 l 0,6.84 q 0,0.49 -0.33,0.81 q -0.33,0.31 -0.81,0.33 q -0.47,0 -0.81,-0.33 q -0.33,-0.31 -0.33,-0.81 l 0,-17.11 q 0,-0.49 0.33,-0.81 q 0.33,-0.31 0.81,-0.33 l 8.19,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 l 0.28,1.36 l 5.24,0 q 0.49,0 0.81,0.33 q 0.31,0.33 0.33,0.81 l 0,9.12 q 0,0.47 -0.33,0.81 q -0.33,0.33 -0.81,0.33 l -5.90,0 q -0.39,0 -0.71,-0.25 q -0.31,-0.25 -0.39,-0.66 l -0.28,-1.36 z m 8.73,0 l 3.82,0 l 0,-6.84 l -5.04,0 q -0.39,0 -0.71,-0.26 q -0.31,-0.26 -0.39,-0.65 l -0.28,-1.36 l -6.10,0 l 0,6.84 l 7.33,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 z m -2.45,-4.56 z"/></svg>';
+    const CHEVRON_ICON = '<svg class="icon chevron" viewBox="0 0 8.78 14.91" aria-hidden="true"><path d="m 5.59,7.45 l -5.21,5.21 q -0.36,0.37 -0.36,0.93 q 0,0.56 0.36,0.93 q 0.36,0.37 0.93,0.36 q 0.57,-0.01 0.93,-0.36 l 6.15,-6.15 q 0.20,-0.20 0.28,-0.44 q 0.08,-0.24 0.09,-0.49 q 0.01,-0.25 -0.08,-0.50 q -0.09,-0.25 -0.29,-0.42 l -6.15,-6.15 q -0.37,-0.36 -0.93,-0.36 q -0.56,0 -0.93,0.36 q -0.37,0.37 -0.37,0.93 q 0,0.56 0.37,0.93 z"/></svg>';
+    const PERSON_ICON = '<svg class="icon" viewBox="0 0 16.00 16.00" aria-hidden="true"><path d="m 5.17,6.83 q -1.17,-1.17 -1.17,-2.82 q 0,-1.65 1.17,-2.82 q 1.18,-1.17 2.82,-1.18 q 1.64,0 2.82,1.18 q 1.18,1.19 1.16,2.82 q -0.01,1.62 -1.16,2.82 q -1.14,1.19 -2.82,1.17 q -1.68,0 -2.82,-1.17 z m -5.17,7.17 l 0,-0.80 q 0,-0.85 0.44,-1.56 q 0.44,-0.70 1.16,-1.09 q 1.54,-0.78 3.14,-1.15 q 1.60,-0.38 3.25,-0.39 q 1.64,0 3.25,0.39 q 1.59,0.39 3.14,1.15 q 0.72,0.38 1.16,1.09 q 0.44,0.70 0.44,1.56 l 0,0.80 q 0,0.81 -0.59,1.40 q -0.58,0.59 -1.40,0.59 l -12.00,0 q -0.82,0 -1.40,-0.59 q -0.59,-0.58 -0.59,-1.40 z m 2.00,0 l 12.00,0 l 0,-0.80 q 0,-0.27 -0.13,-0.49 q -0.13,-0.22 -0.35,-0.35 q -1.35,-0.67 -2.72,-1.00 q -1.37,-0.32 -2.77,-0.34 q -1.40,0 -2.77,0.34 q -1.35,0.34 -2.72,1.00 q -0.21,0.13 -0.35,0.35 q -0.13,0.22 -0.13,0.49 z m 7.40,-8.59 q 0.59,-0.58 0.59,-1.40 q 0,-0.82 -0.59,-1.41 q -0.58,-0.58 -1.40,-0.58 q -0.82,0 -1.40,0.58 q -0.59,0.58 -0.59,1.41 q 0,0.81 0.59,1.40 q 0.58,0.58 1.40,0.58 q 0.82,0 1.40,-0.58 z m -1.40,-1.40 z m 0,10.00 z"/></svg>';
+    const EXTERNAL_ICON = '<svg class="icon" viewBox="0 0 15.70 15.70" aria-hidden="true"><path d="m 1.74,15.70 q -0.72,0 -1.22,-0.51 q -0.50,-0.51 -0.51,-1.22 l 0,-12.21 q 0,-0.72 0.51,-1.22 q 0.51,-0.50 1.22,-0.51 l 5.23,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 l -5.23,0 l 0,12.21 l 12.21,0 l 0,-5.23 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,5.23 q 0,0.71 -0.51,1.22 q -0.51,0.51 -1.22,0.51 z m 12.21,-12.73 l -7.50,7.50 q -0.24,0.24 -0.61,0.24 q -0.36,0 -0.61,-0.24 q -0.24,-0.24 -0.23,-0.61 q 0,-0.36 0.24,-0.61 l 7.49,-7.50 l -2.26,0 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 l 4.36,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,4.36 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 z"/></svg>';
+    const BIN_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,21q-0.82,0-1.41-0.59T5,19V6Q4.58,6 4.29,5.71Q4,5.43 4,5T4.29,4.29T5,4H9Q9,3.57 9.29,3.29Q9.58,3 10,3h4q0.43,0 0.71,0.29T15,4h4q0.43,0 0.71,0.29T20,5T19.71,5.71T19,6V19q0,0.82-0.59,1.41T17,21H7ZM17,6H7V19H17V6ZM10.71,16.71Q11,16.43 11,16V9q0-0.43-0.29-0.71T10,8Q9.58,8 9.29,8.29T9,9v7q0,0.43 0.29,0.71Q9.58,17 10,17t0.71-0.29Zm4,0Q15,16.43 15,16V9q0-0.43-0.29-0.71T14,8T13.29,8.29T13,9v7q0,0.43 0.29,0.71T14,17t0.71-0.29ZM7,6V19V6Z"/></svg>';
+    // Not in the mockups
+    // Material Symbols "warning" (outlined)
+    const WARNING_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.73,21q-0.27,0-0.5-0.14T1.88,20.5T1.74,20.01T1.88,19.5l9.25-16q0.15-0.25 0.39-0.38T12,3t0.49,0.13T12.88,3.5l9.25,16q0.15,0.25 0.14,0.51T22.13,20.5t-0.35,0.36T21.28,21H2.73Zm1.73-2h15.1L12,6L4.45,19Zm8.26-1.29Q13,17.43 13,17t-0.29-0.71T12,16t-0.71,0.29T11,17t0.29,0.71T12,18t0.71-0.29Zm0-3Q13,14.43 13,14V11q0-0.43-0.29-0.71T12,10t-0.71,0.29T11,11v3q0,0.42 0.29,0.71T12,15t0.71-0.29ZM12,12.5Z"/></svg>';
 
     function answersUrl(assignmentId, exerciseId, questionId) {
         const params = new URLSearchParams({assignment: assignmentId});
@@ -76,7 +77,8 @@
     }
 
     function viewAnswersLink(url, size, label) {
-        const link = el("a", "pill-button chevron-after " + size, "View answers");
+        const link = el("a", "pill-button view-button " + size, "View answers");
+        link.append(svg(CHEVRON_ICON));
         link.href = url;
         link.setAttribute("aria-label", "View answers of " + label);
         return link;
@@ -85,7 +87,7 @@
     // Number of flagged answers in a scope; a click shows the flagged students. Nothing when there are none.
     function flagBadge(count, size, scope) {
         if (!count) return null;
-        const badge = el("button", "flag-badge chevron-after " + size);
+        const badge = el("button", "flag-badge " + size);
         badge.type = "button";
         badge.title = count + (count === 1 ? " flagged answer" : " flagged answers") + ": show the flagged students";
         badge.setAttribute("aria-label", badge.title + " of " + scope.label);
@@ -99,6 +101,7 @@
         button.type = "button";
         button.setAttribute("aria-label", "Show or hide the parts of " + label);
         button.setAttribute("aria-expanded", String(expanded.has(key)));
+        button.append(svg(CHEVRON_ICON));
         button.addEventListener("click", function () {
             const open = button.getAttribute("aria-expanded") !== "true";
             button.setAttribute("aria-expanded", String(open));
@@ -138,7 +141,8 @@
             viewAnswersLink(answersUrl(assignment.id, exercise.id, question.id), "small", label));
         const badge = flagBadge(question.n_flags, "small", {
             assignment: assignment.id, exercise: exercise.id, question: question.id,
-            label: assignment.name + " › " + exercise.name + " › " + label,
+            label: assignment.name + " • " + exercise.name + " • " + label,
+            title: assignment.name, subtitle: exercise.name + " • " + label,
         });
         if (badge) row.append(badge);
         item.append(row);
@@ -161,13 +165,17 @@
             exercise.questions.forEach(function (q) { children.append(renderQuestion(assignment, exercise, q)); });
             label.append(toggleButton(key, exercise.name, true, function (open) { children.hidden = !open; }));
         }
-        label.append(el("span", "tree-name", exercise.name));
+        const name = el("span", "tree-name", exercise.name);
+        // clicking the name opens or closes it too
+        if (hasChildren) name.addEventListener("click", function () { label.querySelector(".toggle").click(); });
+        label.append(name);
 
         row.append(label,
             viewAnswersLink(answersUrl(assignment.id, exercise.id), "small", exercise.name));
         const badge = flagBadge(exercise.n_flags, "small", {
             assignment: assignment.id, exercise: exercise.id,
-            label: assignment.name + " › " + exercise.name,
+            label: assignment.name + " • " + exercise.name,
+            title: assignment.name, subtitle: exercise.name,
         });
         if (badge) row.append(badge);
 
@@ -203,9 +211,6 @@
             tag.append(svg(WARNING_ICON), document.createTextNode("Incomplete"));
             actions.append(tag);
         }
-        const badge = flagBadge(assignment.n_flags, "large", {assignment: assignment.id, label: assignment.name});
-        if (badge) actions.append(badge);
-
         const bin = el("button", "icon-button delete-button");
         bin.type = "button";
         bin.title = "Delete this assignment";
@@ -213,16 +218,19 @@
         bin.append(svg(BIN_ICON));
         bin.addEventListener("click", function () { askDelete(assignment); });
 
-        actions.append(bin, viewAnswersLink(answersUrl(assignment.id), "large", assignment.name));
+        // left to right: delete, flags, view answers
+        actions.append(bin);
+        const badge = flagBadge(assignment.n_flags, "large", {assignment: assignment.id, label: assignment.name});
+        if (badge) actions.append(badge);
+        actions.append(viewAnswersLink(answersUrl(assignment.id), "large", assignment.name));
 
-        header.append(
-            toggleButton(key, assignment.name, false, function (open) {
-                tree.hidden = !open;
-                card.classList.toggle("open", open);
-            }),
-            name,
-            actions
-        );
+        const toggle = toggleButton(key, assignment.name, false, function (open) {
+            tree.hidden = !open;
+            card.classList.toggle("open", open);
+        });
+        // clicking the name opens or closes the assignment too
+        name.addEventListener("click", function () { toggle.click(); });
+        header.append(toggle, name, actions);
 
         card.append(header, tree);
         return card;
@@ -347,7 +355,7 @@
 
         const count = el("span", "fd-count");
         count.title = student.n_flags + (student.n_flags === 1 ? " flagged answer" : " flagged answers") + " here";
-        count.append(document.createTextNode(String(student.n_flags)), svg(FLAG_ICON));
+        count.textContent = student.n_flags + (student.n_flags === 1 ? " flag" : " flags");
 
         item.append(who, open, count);
         return item;
@@ -356,7 +364,11 @@
     async function showFlags(scope, expected) {
         const request = ++flagsRequest;
         flagsShown = null;
-        flagsScopeName.textContent = scope.label;
+        // the assignment in bold; a question (and subquestion) on the line below
+        flagsScopeName.textContent = scope.title || scope.label;
+        flagsScopeSub.textContent = scope.subtitle || "";
+        flagsScopeSub.hidden = !scope.subtitle;
+        flagsCount.textContent = "";
         flagsList.replaceChildren();
         flagsOpenAll.disabled = true;
         showFlagsStatus("Loading flagged students…");
@@ -374,6 +386,7 @@
 
             const students = data.students || [];
             flagsShown = {students: students, expected: expected, actual: data.n_flags};
+            flagsCount.textContent = " (" + students.length + ")";
             flagsList.replaceChildren(...students.map(renderFlaggedStudent));
             flagsOpenAll.disabled = !students.some(function (s) { return s.result_id != null; });
             showFlagsStatus(students.length ? null : "Nothing is flagged here anymore.");
@@ -407,9 +420,8 @@
         if (blocked > 0) {
             // Tabs that did open stay open: allowing pop-ups then opens just the missing ones.
             window.focus();
-            showFlagsStatus("Your browser blocked " + (blocked === withId.length ? "the " : "") + blocked +
-                (blocked === withId.length ? "" : " of the " + withId.length) + " tabs. Allow pop-ups for this " +
-                "page (usually via an icon in the address bar) to open them.", "warning");
+            showFlagsStatus("Your browser is preventing this page from opening multiple tabs at once. " +
+                "Allow pop-ups for this page to open them.", "warning");
             return;
         }
 
@@ -441,6 +453,7 @@
     // ---------------------------------------------------------------- assignments being fetched
 
     const POLL_MS = 1500;
+    const SPIN_MS = 1000;           // one turn of the spinner (animation: spin 1s in app.css)
     const SPINNER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" ' +
         'stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="42 100"/></svg>';
     const ERROR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" ' +
@@ -457,6 +470,16 @@
         const s = seconds % 60;
         return m + ":" + String(s).padStart(2, "0");
     }
+
+    // The cards are only updated every POLL_MS; their timers count on by themselves every second.
+    const timerStarts = new Map();   // assignment id -> when its fetching started (Date.now() time)
+    function tickTimers() {
+        retrievalList.querySelectorAll(".retrieval-time[data-started-at]").forEach(function (time) {
+            const text = formatElapsed(Math.floor((Date.now() - Number(time.dataset.startedAt)) / 1000));
+            if (time.textContent !== text) time.textContent = text;
+        });
+    }
+    setInterval(tickTimers, 200);
 
     function countText(done, total) {
         return Math.min(done, total) + " of " + total + (total === 1 ? " student" : " students");
@@ -495,6 +518,9 @@
         const header = el("div", "retrieval-header");
         const icon = svg(r.state === "running" ? SPINNER_ICON : (r.state === "error" ? ERROR_ICON : WARNING_ICON));
         icon.classList.add("retrieval-icon");
+        // The cards are rebuilt at every update. Start the spinning where a spinner that never
+        // stopped would be, so it turns smoothly instead of jumping back every update.
+        icon.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";   // see also syncSpinners()
 
         const title = el("h3", "assignment-name retrieval-name");
         if (r.state === "running") {
@@ -505,7 +531,12 @@
         header.append(icon, title);
 
         if (r.state === "running") {
-            header.append(el("span", "retrieval-time", formatElapsed(r.elapsed)));
+            // the earliest estimate of the start, so the timer never jumps back by the delay of an update
+            const startedAt = Math.min(timerStarts.get(r.assignment_id) || Infinity, Date.now() - (r.elapsed || 0) * 1000);
+            timerStarts.set(r.assignment_id, startedAt);
+            const time = el("span", "retrieval-time", formatElapsed(Math.floor((Date.now() - startedAt) / 1000)));
+            time.dataset.startedAt = String(startedAt);   // see tickTimers()
+            header.append(time);
             card.append(header);
 
             const bar = el("div", "progress");
@@ -548,6 +579,22 @@
         return card;
     }
 
+    // Every spinner turns as if it started when the page opened, so a rebuilt card continues the
+    // turn of the card it replaces (exactly, where the browser supports it; else within a frame).
+    function syncSpinners() {
+        retrievalList.querySelectorAll(".is-running .retrieval-icon").forEach(function (icon) {
+            if (!icon.getAnimations) return;
+            icon.getAnimations().forEach(function (animation) {
+                try {
+                    animation.startTime = 0;
+                    icon.style.animationDelay = "";
+                } catch (e) {
+                    // keep the delay set in renderRetrieval()
+                }
+            });
+        });
+    }
+
     function updateRetrievalGroup() {
         const hasCards = retrievalList.querySelector(".retrieval-card") !== null;
         retrievalList.hidden = !hasCards;
@@ -568,10 +615,12 @@
             retrievalList.append(group);
         }
         updateRetrievalGroup();
+        syncSpinners();
 
         const nowRunning = new Set(retrievals.filter(function (r) { return r.state === "running"; })
             .map(function (r) { return r.assignment_id; }));
         const finished = [...running].filter(function (id) { return !nowRunning.has(id); });
+        [...timerStarts.keys()].forEach(function (id) { if (!nowRunning.has(id)) timerStarts.delete(id); });
         running = nowRunning;
 
         clearTimeout(pollTimer);
@@ -662,6 +711,11 @@
     function openAddDialog(assignmentId) {
         clearAddErrors();
         showAddForm();
+        // the explanations start closed every time
+        addDialog.querySelectorAll(".help-button").forEach(function (button) {
+            document.getElementById(button.getAttribute("aria-controls")).hidden = true;
+            button.setAttribute("aria-expanded", "false");
+        });
         addKey.value = "";
         if (assignmentId !== undefined) addId.value = assignmentId;
         addSubmit.disabled = false;

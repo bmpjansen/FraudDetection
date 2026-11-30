@@ -363,6 +363,8 @@ def _finish(retrieval: _Retrieval, state: str, message: str | None = None):
 
     if state == "done":
         ans_keys.forget_assignment(assignment_id)   # complete: "Try again" is not needed anymore
+        # Summarise the answers now, while the progress card is still shown, so "View answers" opens quickly
+        store.warm_up(assignment_id)
 
     retrieval.finish(state, message)
     logger.info(f"Retrieval of assignment {assignment_id} finished: {state}{f' ({message})' if message else ''}")

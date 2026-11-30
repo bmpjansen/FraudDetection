@@ -11,6 +11,7 @@ Directory layout (see ans_response_fetcher.py):
     <response_dir>/<assignment>/meta.json                                 added time + course
     <response_dir>/<assignment>[/<exercise>[/<question>]]/name.txt        "<name> (<year> <code>) [<id>]"
     <results_dir>/<assignment>/<exercise>/<question>/<response>.pickle    factorization + edit distances
+    <results_dir>/<assignment>/answers-summary.json                       summary per answer (see _load_answers)
 
 Naming: an Ans assignment contains exercises ("questions" in the UI), which contain
 questions ("subquestions" in the UI).
@@ -26,6 +27,7 @@ import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+import threading
 from threading import Lock
 
 from bs4 import BeautifulSoup
@@ -35,6 +37,9 @@ from src.dataviewer import flags
 logger = logging.getLogger(__name__)
 
 META_FILE = "meta.json"
+SUMMARY_FILE = "answers-summary.json"
+# Bump when the fields of a summary entry change, so old summary files are rebuilt
+SUMMARY_VERSION = 1
 NAME_FILE = "name.txt"
 
 HTML_MODES = ("Strip", "Keep", "Show")
@@ -333,16 +338,90 @@ def _first_value(history: list, key: str):
 # Answer summaries (one per student per question)
 # ----------------------------------------------------------------------------------------------
 
+def _file_stamp(path: Path) -> list[int] | None:
+    """(modification time, size) of a file, or None if it does not exist. Reading this does not open the file."""
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    return [st.st_mtime_ns, st.st_size]
+
+
+def _summary_path(assignment_id: int) -> Path:
+    return _results_dir / str(assignment_id) / SUMMARY_FILE
+
+
+def _read_summary(assignment_id: int) -> dict[str, dict]:
+    path = _summary_path(assignment_id)
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            data = json.load(file)
+        if isinstance(data, dict) and data.get("version") == SUMMARY_VERSION and isinstance(data.get("answers"), dict):
+            return data["answers"]
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as e:
+        logger.warning(f"Could not read {path}, rebuilding it: {e}")
+    return {}
+
+
+def _write_summary(assignment_id: int, entries: dict[str, dict]):
+    path = _summary_path(assignment_id)
+    try:
+        os.makedirs(path.parent, exist_ok=True)
+        tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+        with open(tmp, "w", encoding="utf-8") as file:
+            json.dump({"version": SUMMARY_VERSION, "answers": entries}, file, separators=(",", ":"))
+        os.replace(tmp, path)
+    except OSError as e:
+        # Only makes the next start slower: the answers are read from the pickles again
+        logger.warning(f"Could not write {path}: {e}")
+
+
+def _summarize(assignment_id: int, exercise_id: int, question_id: int, path: Path, result_path: Path) -> dict | None:
+    """Read one answer's pickles and return the fields of its summary, or None if it cannot be read."""
+    try:
+        history = _load_pickle(path, [])
+    except Exception as e:
+        logger.warning(f"Could not read response {path.relative_to(_response_dir)}: {e}")
+        return None
+
+    try:
+        result = _load_pickle(result_path)
+    except Exception as e:
+        logger.warning(f"Could not read result {result_path.relative_to(_results_dir)}: {e}")
+        result = None
+
+    _, numbered = _split_history(history)
+    return {
+        "user_id": _first_value(history, "user_id"),
+        "result_id": _first_value(history, "result_id"),
+        "largest_edit": int(result["max"]) if result else 0,
+        "n_snapshots": len(numbered),
+        "computed": result is not None,
+    }
+
+
 def _load_answers(assignment_id: int) -> list[dict]:
     """
-    Read every answer of one assignment once and cache a short summary of it.
+    A short summary of every answer of one assignment (one per student per question).
+
+    Reading every snapshot history and results pickle is slow (they hold every snapshot's text and
+    factorization), while the summary only needs a few numbers from them. So the summaries are kept
+    in <results_dir>/<assignment>/answers-summary.json, together with the modification time and size
+    of both pickles they came from. An answer's pickles are only read again when one of them changed
+    (or appeared, or disappeared), so after a fetch or recompute the file corrects itself.
+    The result is also cached in memory until clear_cache().
     """
     with _lock:
         if assignment_id in _answers_cache:
             return _answers_cache[assignment_id]
 
     assignment_dir = _response_dir / str(assignment_id)
+    stored = _read_summary(assignment_id)
+    entries: dict[str, dict] = {}
     answers = []
+    n_read = 0
 
     for exercise_id, exercise_dir in _int_dirs(assignment_dir):
         exercise_name, _, _ = _read_name(exercise_dir, str(exercise_id))
@@ -351,20 +430,18 @@ def _load_answers(assignment_id: int) -> list[dict]:
             question_name = _read_question_name(question_dir, question_id)
 
             for response_id, path in _response_files(question_dir):
-                try:
-                    history = _load_pickle(path, [])
-                except Exception as e:
-                    logger.warning(f"Could not read response {path.relative_to(_response_dir)}: {e}")
-                    continue
-
                 result_path = _results_dir / str(assignment_id) / str(exercise_id) / str(question_id) / path.name
-                try:
-                    result = _load_pickle(result_path)
-                except Exception as e:
-                    logger.warning(f"Could not read result {result_path.relative_to(_results_dir)}: {e}")
-                    result = None
+                key = f"{exercise_id}/{question_id}/{response_id}"
+                stamps = {"response_file": _file_stamp(path), "result_file": _file_stamp(result_path)}
 
-                _, numbered = _split_history(history)
+                entry = stored.get(key)
+                if entry is None or any(entry.get(k) != v for k, v in stamps.items()):
+                    fields = _summarize(assignment_id, exercise_id, question_id, path, result_path)
+                    n_read += 1
+                    if fields is None:
+                        continue
+                    entry = {**fields, **stamps}
+                entries[key] = entry
 
                 answers.append({
                     "assignment_id": assignment_id,
@@ -373,16 +450,31 @@ def _load_answers(assignment_id: int) -> list[dict]:
                     "response_id": response_id,
                     "exercise_name": exercise_name,
                     "question_name": question_name,
-                    "user_id": _first_value(history, "user_id"),
-                    "result_id": _first_value(history, "result_id"),
-                    "largest_edit": int(result["max"]) if result else 0,
-                    "n_snapshots": len(numbered),
-                    "computed": result is not None,
+                    "user_id": entry["user_id"],
+                    "result_id": entry["result_id"],
+                    "largest_edit": entry["largest_edit"],
+                    "n_snapshots": entry["n_snapshots"],
+                    "computed": entry["computed"],
                 })
+
+    # Rewrite the file if anything changed (also when answers disappeared), but not for an empty or deleted assignment
+    if (n_read or entries.keys() != stored.keys()) and assignment_dir.is_dir():
+        _write_summary(assignment_id, entries)
+    if n_read:
+        logger.info(f"Assignment {assignment_id}: read {n_read} of {len(entries)} answers from their pickles, "
+                    f"the rest from {SUMMARY_FILE}")
 
     with _lock:
         _answers_cache[assignment_id] = answers
     return answers
+
+
+def warm_up(assignment_id: int):
+    """Build the summary of an assignment now (e.g. right after it was fetched), so opening it later is quick."""
+    try:
+        _load_answers(assignment_id)
+    except Exception as e:
+        logger.warning(f"Could not prepare the answer summary of assignment {assignment_id}: {e}")
 
 
 # ----------------------------------------------------------------------------------------------

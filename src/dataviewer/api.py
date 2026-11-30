@@ -36,12 +36,19 @@ independent of each other. The old endpoints in routes.py keep working for the c
 
     DELETE /api/retrievals/<assignment>
         Forget a finished retrieval (after its message was read).
+
+    POST /api/assignments/<assignment>/retry
+        "Try again" on an incomplete assignment (see retrieval.retry): 202 when started,
+        409 with code "retry_failed" when none of the remembered API keys works.
+
+    GET /api/ans-key
+        The API key Ans most recently accepted (filled into the Add pop-up), or null.
 """
 import logging
 
 from flask import Blueprint, jsonify, request
 
-from src.dataviewer import flags, responses, retrieval, store
+from src.dataviewer import ans_keys, flags, responses, retrieval, store
 
 api_routes = Blueprint('api_routes', __name__)
 logger = logging.getLogger(__name__)
@@ -133,6 +140,8 @@ def delete_assignment(assignment_id: int):
         logger.exception(e)
         return _error(f"Could not delete assignment {assignment_id}: {e}", 500)
 
+    ans_keys.forget_assignment(assignment_id)
+
     # The old viewer keeps its own copy of the tree; rebuild it so it no longer points at deleted files.
     try:
         responses.reinit()
@@ -220,3 +229,21 @@ def dismiss_retrieval(assignment_id: int):
     except retrieval.RetrievalError as e:
         return jsonify(e.to_json()), e.status
     return jsonify({"retrievals": retrieval.get_retrievals()}), 200
+
+
+@api_routes.route("/api/assignments/<int:assignment_id>/retry", methods=["POST"])
+def retry_assignment(assignment_id: int):
+    try:
+        out = retrieval.retry(assignment_id)
+    except retrieval.RetrievalError as e:
+        return jsonify(e.to_json()), e.status
+    except Exception as e:
+        logger.exception(e)
+        return _error(f"Could not try again: {e}", 500)
+    return jsonify({"retrieval": out}), 202
+
+
+@api_routes.route("/api/ans-key", methods=["GET"])
+def ans_key():
+    # only for this computer: the program runs locally and the page is served to localhost
+    return jsonify({"api_key": ans_keys.last_successful()}), 200

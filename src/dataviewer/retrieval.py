@@ -4,13 +4,20 @@ Fetching an assignment from Ans for the Add pop-up on the landing page, with pro
 One retrieval = one assignment. It runs in background threads: one fetches the answers
 (AnsResponseFetcher), one hands each fetched student to the edit distance computation
 (editdistance.main.start), whose jobs run on the Flask executor. The progress lives only in
-memory, so after a restart of the program an unfinished retrieval is gone; its assignment is then
-marked as incomplete (meta.json "retrieval_state") so the landing page can say so.
+memory, so after a restart of the program an unfinished retrieval is gone. meta.json's
+"retrieval_state" says how far it got, so the landing page can show the assignment as incomplete:
+    "fetching"   fetching from Ans (store.incomplete_stage: "fetch" when the program stopped here)
+    "computing"  everything is fetched, computing the edit distances ("compute")
+    "done"       complete
+    "failed"     fetching failed ("fetch")
 
-The API key is only used for the requests to Ans: it is never written to disk or to the log,
-and it is forgotten when the retrieval ends.
+The API key is never written to the log. Once Ans accepts it, ans_keys.py remembers it as the last
+successful key (filled into the Add pop-up) and as the key of this assignment until it is complete
+(for "Try again" on an incomplete assignment).
 
     start(api_key, assignment_id, overwrite)   check the key and id with Ans, then start
+    retry(assignment_id)                       continue an incomplete assignment (see there)
+    recompute(assignment_id)                   compute the edit distances again from the answers on disk
     get_retrievals()                           running ones + recently finished ones (for the landing page)
     active_ids()                               assignments that are being fetched right now
     dismiss(assignment_id)                     forget a finished retrieval (after the user saw its message)
@@ -27,7 +34,7 @@ import requests
 from flask import current_app
 from flask_executor import Executor
 
-from src.dataviewer import store
+from src.dataviewer import ans_keys, store
 
 logger = logging.getLogger(__name__)
 
@@ -97,10 +104,11 @@ def _now() -> float:
 
 
 class _Retrieval:
-    def __init__(self, assignment_id: int, name: str, overwrite: bool):
+    def __init__(self, assignment_id: int, name: str, overwrite: bool, kind: str = "fetch"):
         self.assignment_id = assignment_id
         self.name = name
         self.overwrite = overwrite
+        self.kind = kind                # fetch (from Ans, then compute) | compute (only the edit distances)
         self.state = "running"          # running | done | error
         self.phase = "starting"         # starting | questions | answers | names | computing | finished
         self.students_total: int | None = None
@@ -153,6 +161,8 @@ class _Retrieval:
                 fraction = 1.0
             elif not total:
                 fraction = None  # not known yet: the page shows a moving bar
+            elif self.kind == "compute":
+                fraction = min(self.batches_done / total, 0.99)
             else:
                 fraction = (min(self.students_fetched, total) + min(self.batches_done, total)) / (2 * total)
                 fraction = min(fraction, 0.99)
@@ -161,6 +171,7 @@ class _Retrieval:
                 "assignment_id": self.assignment_id,
                 "name": self.name,
                 "overwrite": self.overwrite,
+                "kind": self.kind,
                 "state": self.state,
                 "phase": self.phase,
                 "students_total": total,
@@ -239,6 +250,7 @@ def start(api_key: str, assignment_id: int, overwrite: bool = False) -> dict:
 
     base_url, delay, limit = _settings()
     ans_assignment = _check_with_ans(base_url, api_key, assignment_id)
+    ans_keys.remember(assignment_id, api_key)
     name = ans_assignment.get("name") or store.assignment_name(assignment_id) or f"Assignment {assignment_id}"
 
     with _lock:
@@ -252,7 +264,7 @@ def start(api_key: str, assignment_id: int, overwrite: bool = False) -> dict:
     try:
         store.write_meta(_response_dir / str(assignment_id), assignment_id=assignment_id,
                          assignment_name=ans_assignment.get("name"), course_id=ans_assignment.get("course_id"),
-                         retrieval_state="running")
+                         retrieval_state="fetching")
     except Exception as e:
         logger.warning(f"Could not write meta.json for assignment {assignment_id}: {e}")
 
@@ -306,6 +318,12 @@ def _run(app, retrieval: _Retrieval, api_key: str, base_url: str, delay: float, 
         stop_event.set()
 
     retrieval.set_phase("computing")
+    # Everything is fetched: if the program stops from here on, only the edit distances need computing again.
+    if not (retrieval.n_answers == 0 and retrieval.failed_requests > 0):
+        try:
+            store.write_meta(_response_dir / str(assignment_id), retrieval_state="computing")
+        except Exception as e:
+            logger.warning(f"Could not write meta.json for assignment {assignment_id}: {e}")
     compute_thread.join()
     # wait for the edit distance jobs that were handed to the executor
     while True:
@@ -343,8 +361,123 @@ def _finish(retrieval: _Retrieval, state: str, message: str | None = None):
     except Exception as e:
         logger.warning(f"Could not refresh the old viewer after fetching assignment {assignment_id}: {e}")
 
+    if state == "done":
+        ans_keys.forget_assignment(assignment_id)   # complete: "Try again" is not needed anymore
+
     retrieval.finish(state, message)
     logger.info(f"Retrieval of assignment {assignment_id} finished: {state}{f' ({message})' if message else ''}")
+
+
+# ----------------------------------------------------------------------------------------------
+# Incomplete assignments
+# ----------------------------------------------------------------------------------------------
+
+def retry(assignment_id: int) -> dict:
+    """
+    "Try again" on an incomplete assignment.
+
+    Stopped while computing edit distances: compute them again from the answers on disk.
+    Stopped while fetching: fetch it again (overwriting what is there) with the key of the previous attempt;
+    if Ans no longer accepts that key, with the last successful key (when that is a different one).
+    Raises RetrievalError with code "retry_failed" when no remembered key works, so the user has to add
+    it again with a valid key. Other errors (Ans unreachable, too many requests) are raised as they are.
+    """
+    stage = store.get_incomplete_stage(assignment_id)
+    if stage is None:
+        if store.has_answers(assignment_id):
+            raise RetrievalError("This assignment is not incomplete (anymore).", status=409, code="complete")
+        raise RetrievalError(f"Unknown assignment {assignment_id}.", status=404, code="unknown")
+
+    if stage == "compute":
+        return recompute(assignment_id)
+
+    keys = []
+    for key in (ans_keys.for_assignment(assignment_id), ans_keys.last_successful()):
+        if key and key not in keys:
+            keys.append(key)
+
+    for key in keys:
+        try:
+            return start(key, assignment_id, overwrite=True)
+        except RetrievalError as e:
+            # Ans does not accept this key (anymore), or it cannot see this assignment: try the next one
+            if e.code == "ans" and e.field in ("api_key", "assignment_id"):
+                logger.info(f"Retry of assignment {assignment_id}: a remembered API key was not accepted ({e.status}).")
+                continue
+            raise
+
+    raise RetrievalError("The assignment could not be loaded using the previously supplied ANS key.",
+                         status=409, code="retry_failed", assignment_id=assignment_id)
+
+
+def recompute(assignment_id: int) -> dict:
+    """
+    Compute the edit distances of an assignment again from the answers on disk (no Ans requests).
+    """
+    if _response_dir is None:
+        raise RetrievalError("The program is not initialised yet.", status=500, code="internal")
+    if not store.has_answers(assignment_id):
+        raise RetrievalError(f"Assignment {assignment_id} has no answers on this computer.", status=404,
+                             code="unknown")
+
+    name = store.assignment_name(assignment_id) or f"Assignment {assignment_id}"
+    with _lock:
+        current = _retrievals.get(assignment_id)
+        if current is not None and current.state == "running":
+            raise RetrievalError(f"{current.name} is already being fetched.", status=409, code="busy")
+        retrieval = _Retrieval(assignment_id, name, overwrite=True, kind="compute")
+        _retrievals[assignment_id] = retrieval
+
+    try:
+        store.write_meta(_response_dir / str(assignment_id), retrieval_state="computing")
+    except Exception as e:
+        logger.warning(f"Could not write meta.json for assignment {assignment_id}: {e}")
+
+    app = current_app._get_current_object()
+    thread = threading.Thread(target=_run_compute, args=(app, retrieval), name=f"recompute-{assignment_id}",
+                              daemon=True)
+    thread.start()
+    logger.info(f"Started computing the edit distances of assignment {assignment_id} ({name}) again")
+    return retrieval.to_json()
+
+
+def _run_compute(app, retrieval: _Retrieval):
+    from src.editdistance import main as ed_manager
+
+    assignment_id = retrieval.assignment_id
+    try:
+        retrieval.set_phase("computing")
+        batches = store.response_batches(assignment_id)
+        with retrieval.lock:
+            retrieval.students_total = len(batches)
+            retrieval.students_fetched = len(batches)
+            retrieval.n_answers = sum(len(b) for b in batches)
+
+        stop_event = Event()
+        job_queue = Queue()
+        for batch in batches:
+            job_queue.put({"assignment_id": assignment_id, "response_paths": batch})
+            retrieval.on_fetch_progress("batch_queued")
+        stop_event.set()   # nothing more comes: the loop below ends once it handed out every batch
+
+        with app.test_request_context():
+            ed_manager.start(_executor, _results_dir, stop_event, job_queue, __name__,
+                             on_job_done=retrieval.on_batch_done)
+
+        while True:
+            with retrieval.lock:
+                if retrieval.batches_done >= retrieval.batches_queued:
+                    break
+            time.sleep(0.5)
+    except Exception as e:
+        logger.exception(f"Computing the edit distances of assignment {assignment_id} failed: {e}")
+        # still "computing" in meta.json, so it stays incomplete and can be tried again
+        store.clear_cache()
+        retrieval.finish("error", f"Something went wrong while computing the edit distances: {e}. "
+                                  f"See the log for details.")
+        return
+
+    _finish(retrieval, "done")
 
 
 # ----------------------------------------------------------------------------------------------

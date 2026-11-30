@@ -12,10 +12,14 @@
     const deleteConfirm = document.getElementById("delete-confirm");
     const addDialog = document.getElementById("add-dialog");
     const retrievalList = document.getElementById("retrieval-list");
+    const retrievalSection = document.getElementById("retrieval-section");
+    const incompleteSection = document.getElementById("incomplete-section");
+    const incompleteList = document.getElementById("incomplete-list");
     const flagsDialog = document.getElementById("flags-dialog");
     const flagsScopeName = document.getElementById("fd-scope-name");
     const flagsScopeSub = document.getElementById("fd-scope-sub");
     const flagsOpenAll = document.getElementById("fd-open-all");
+    const flagsOpenAllRow = flagsOpenAll.parentElement;
     const flagsStatus = document.getElementById("fd-status");
     const flagsList = document.getElementById("fd-list");
     const flagsCount = document.getElementById("fd-count");   // " (n)" after "Flagged students"
@@ -67,6 +71,7 @@
     const BIN_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,21q-0.82,0-1.41-0.59T5,19V6Q4.58,6 4.29,5.71Q4,5.43 4,5T4.29,4.29T5,4H9Q9,3.57 9.29,3.29Q9.58,3 10,3h4q0.43,0 0.71,0.29T15,4h4q0.43,0 0.71,0.29T20,5T19.71,5.71T19,6V19q0,0.82-0.59,1.41T17,21H7ZM17,6H7V19H17V6ZM10.71,16.71Q11,16.43 11,16V9q0-0.43-0.29-0.71T10,8Q9.58,8 9.29,8.29T9,9v7q0,0.43 0.29,0.71Q9.58,17 10,17t0.71-0.29Zm4,0Q15,16.43 15,16V9q0-0.43-0.29-0.71T14,8T13.29,8.29T13,9v7q0,0.43 0.29,0.71T14,17t0.71-0.29ZM7,6V19V6Z"/></svg>';
     // Not in the mockups
     // Material Symbols "warning" (outlined)
+    const WARNING_ICON_ROUNDED = '<svg class="icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M109-120q-11 0-20-5.5T75-140q-5-9-5.5-19.5T75-180l370-640q6-10 15.5-15t19.5-5q10 0 19.5 5t15.5 15l370 640q6 10 5.5 20.5T885-140q-5 9-14 14.5t-20 5.5H109Zm69-80h604L480-720 178-200Zm330.5-51.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5Zm0-120Q520-383 520-400v-120q0-17-11.5-28.5T480-560q-17 0-28.5 11.5T440-520v120q0 17 11.5 28.5T480-360q17 0 28.5-11.5ZM480-460Z"/></svg>';   // Material Symbols Rounded "warning"
     const WARNING_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.73,21q-0.27,0-0.5-0.14T1.88,20.5T1.74,20.01T1.88,19.5l9.25-16q0.15-0.25 0.39-0.38T12,3t0.49,0.13T12.88,3.5l9.25,16q0.15,0.25 0.14,0.51T22.13,20.5t-0.35,0.36T21.28,21H2.73Zm1.73-2h15.1L12,6L4.45,19Zm8.26-1.29Q13,17.43 13,17t-0.29-0.71T12,16t-0.71,0.29T11,17t0.29,0.71T12,18t0.71-0.29Zm0-3Q13,14.43 13,14V11q0-0.43-0.29-0.71T12,10t-0.71,0.29T11,11v3q0,0.42 0.29,0.71T12,15t0.71-0.29ZM12,12.5Z"/></svg>';
 
     function answersUrl(assignmentId, exerciseId, questionId) {
@@ -117,10 +122,24 @@
         return /^[\p{L}\p{N}]{1,3}$/u.test(name) ? "Question " + name : name;
     }
 
+    // Ans gives the year a course starts in ("2025"); show it as the academic year "25/26"
+    function academicYear(year) {
+        const text = String(year || "").trim();
+        const m = text.match(/^(\d{4})(?:\s*[-/]\s*\d{2,4})?$/);
+        if (!m) return text;
+        const start = Number(m[1]);
+        return String(start % 100).padStart(2, "0") + "/" + String((start + 1) % 100).padStart(2, "0");
+    }
+
+    // "2IHA10 Formal Algorithm Analysis for Premaster 25/26"
     function courseLabel(course) {
+        const year = academicYear(course.year);
         const parts = [course.code, course.name].filter(Boolean);
-        if (parts.length === 0) return course.year ? "Course " + course.year : "Unknown course";
-        if (!course.name && course.year) parts.push(course.year);
+        if (parts.length === 0) return year ? "Course " + year : "Unknown course";
+        // some course names already end with their year
+        if (year && !(course.name || "").includes(year) && !(course.name || "").includes(String(course.year))) {
+            parts.push(year);
+        }
         return parts.join(" ");
     }
 
@@ -204,13 +223,6 @@
         ].filter(Boolean).join(" · ");
 
         const actions = el("div", "assignment-actions");
-        if (assignment.incomplete) {
-            const tag = el("span", "incomplete-tag");
-            tag.title = "The last fetch of this assignment did not finish, so answers may be missing. " +
-                "Add it again to fetch it again.";
-            tag.append(svg(WARNING_ICON), document.createTextNode("Incomplete"));
-            actions.append(tag);
-        }
         const bin = el("button", "icon-button delete-button");
         bin.type = "button";
         bin.title = "Delete this assignment";
@@ -236,9 +248,63 @@
         return card;
     }
 
+    // An assignment whose last fetch did not finish: no answers or flags to open, only delete or "Incomplete"
+    function renderIncomplete(assignment) {
+        const card = el("section", "card assignment incomplete");
+        card.dataset.assignmentId = assignment.id;
+        const header = el("div", "assignment-header");
+
+        const name = el("h3", "assignment-name", assignment.name);
+        name.title = "Ans id " + assignment.id;
+
+        const actions = el("div", "assignment-actions");
+        const bin = el("button", "icon-button delete-button");
+        bin.type = "button";
+        bin.title = "Delete this assignment";
+        bin.setAttribute("aria-label", "Delete " + assignment.name);
+        bin.append(svg(BIN_ICON));
+        bin.addEventListener("click", function () { askDelete(assignment); });
+
+        const button = el("button", "incomplete-button");
+        button.type = "button";
+        button.title = assignment.incomplete_stage === "compute"
+            ? "The edit distances were not all computed: click to compute them again"
+            : "Not all answers were fetched from Ans: click to try again";
+        button.setAttribute("aria-label", "Incomplete: " + assignment.name);
+        button.append(svg(WARNING_ICON_ROUNDED), document.createTextNode("Incomplete"));
+        button.addEventListener("click", function () { showIncomplete(assignment); });
+
+        actions.append(bin, button);
+        header.append(name, actions);
+        card.append(header);
+        return card;
+    }
+
+    // Splits the courses into incomplete and loaded assignments (both keep the course groups)
+    function splitCourses(courses, incomplete) {
+        return courses.map(function (course) {
+            return Object.assign({}, course, {
+                assignments: course.assignments.filter(function (a) { return !!a.incomplete === incomplete; }),
+            });
+        }).filter(function (course) { return course.assignments.length > 0; });
+    }
+
+    function renderIncompleteList(courses) {
+        incompleteList.replaceChildren();
+        courses.forEach(function (course) {
+            const group = el("section", "course-group");
+            group.append(el("h2", "course-title", courseLabel(course)));
+            course.assignments.forEach(function (a) { group.append(renderIncomplete(a)); });
+            incompleteList.append(group);
+        });
+        incompleteSection.hidden = courses.length === 0;
+    }
+
     function render(data) {
         list.replaceChildren();
-        const courses = (data && data.courses) || [];
+        const allCourses = (data && data.courses) || [];
+        renderIncompleteList(splitCourses(allCourses, true));
+        const courses = splitCourses(allCourses, false);
 
         if (courses.length === 0) {
             const empty = el("p", "status-message empty-message",
@@ -371,6 +437,7 @@
         flagsCount.textContent = "";
         flagsList.replaceChildren();
         flagsOpenAll.disabled = true;
+        flagsOpenAllRow.hidden = expected <= 1;
         showFlagsStatus("Loading flagged students…");
         if (!flagsDialog.open) flagsDialog.showModal();
 
@@ -389,6 +456,8 @@
             flagsCount.textContent = " (" + students.length + ")";
             flagsList.replaceChildren(...students.map(renderFlaggedStudent));
             flagsOpenAll.disabled = !students.some(function (s) { return s.result_id != null; });
+            // with a single flagged student (e.g. one flag), its own "Open in ANS" is enough
+            flagsOpenAllRow.hidden = students.length <= 1;
             showFlagsStatus(students.length ? null : "Nothing is flagged here anymore.");
         } catch (e) {
             if (request !== flagsRequest) return;
@@ -491,7 +560,7 @@
             case "answers":
                 return r.students_total ? "Fetching answers: " + countText(r.students_fetched, r.students_total)
                     : "Fetching answers…";
-            case "names": return "Fetching names…";
+            case "names": return "Fetching assignment names…";
             case "computing":
                 return r.students_total ? "Computing edit distances: " + countText(r.students_computed, r.students_total)
                     : "Computing edit distances…";
@@ -524,7 +593,8 @@
 
         const title = el("h3", "assignment-name retrieval-name");
         if (r.state === "running") {
-            title.append(el("span", "retrieval-verb", r.overwrite ? "Re-fetching " : "Adding "));
+            title.append(el("span", "retrieval-verb",
+                r.kind === "compute" ? "Computing " : (r.overwrite ? "Re-fetching " : "Adding ")));
         }
         title.append(document.createTextNode(r.name));
         title.title = "Ans id " + r.assignment_id;
@@ -597,7 +667,7 @@
 
     function updateRetrievalGroup() {
         const hasCards = retrievalList.querySelector(".retrieval-card") !== null;
-        retrievalList.hidden = !hasCards;
+        retrievalSection.hidden = !hasCards;
         const empty = list.querySelector(".empty-message");
         if (empty) empty.hidden = hasCards;
     }
@@ -608,12 +678,7 @@
         const shown = retrievals.filter(function (r) { return r.state === "running" || r.message; });
 
         retrievalList.replaceChildren();
-        if (shown.length > 0) {
-            const group = el("section", "course-group");
-            group.append(el("h2", "course-title", "Being fetched from Ans"));
-            shown.forEach(function (r) { group.append(renderRetrieval(r)); });
-            retrievalList.append(group);
-        }
+        shown.forEach(function (r) { retrievalList.append(renderRetrieval(r)); });
         updateRetrievalGroup();
         syncSpinners();
 
@@ -678,7 +743,51 @@
         api_key: {input: addKey, error: document.getElementById("add-api-key-error")},
         assignment_id: {input: addId, error: document.getElementById("add-assignment-id-error")},
     };
+    const addKeyReveal = document.getElementById("add-api-key-reveal");
     let addBusy = false;
+    let addOpenCount = 0;   // the remembered key is only filled into the pop-up it was asked for
+
+    // Show or hide the API key (the eye button at the right end of the field)
+    function setKeyVisible(visible) {
+        addKey.type = visible ? "text" : "password";
+        addKeyReveal.setAttribute("aria-pressed", String(visible));
+        const label = visible ? "Hide the API key" : "Show the API key";
+        addKeyReveal.title = label;
+        addKeyReveal.querySelector(".visually-hidden").textContent = label;
+    }
+    addKeyReveal.addEventListener("click", function () {
+        const start = addKey.selectionStart, end = addKey.selectionEnd;
+        setKeyVisible(addKey.type === "password");
+        addKey.focus();
+        try { addKey.setSelectionRange(start, end); } catch (e) { /* not important */ }
+    });
+
+    // The width of 43 password dots (an "ans_000000_000…" key) in the API key field; the dialog is made just
+    // wide enough for them (see .add-dialog in app.css). Measured with the field itself, as the dot differs
+    // per browser and system.
+    function fitKeyField() {
+        if (!addDialog.open) return;
+        const value = addKey.value, type = addKey.type, width = addKey.style.width;
+        addKey.type = "password";
+        addKey.value = "x".repeat(43);
+        addKey.style.width = "1px";
+        const dots = addKey.scrollWidth;
+        addKey.value = value;
+        addKey.type = type;
+        addKey.style.width = width;
+        if (dots > 0) addDialog.style.setProperty("--key-dots-width", dots + "px");
+    }
+
+    // The key Ans accepted most recently (remembered by the program), or "" when there is none
+    async function rememberedKey() {
+        try {
+            const response = await fetch("/api/ans-key", {cache: "no-store"});
+            const data = await response.json().catch(function () { return null; });
+            return (response.ok && data && data.api_key) || "";
+        } catch (e) {
+            return "";
+        }
+    }
 
     function setFieldError(field, message) {
         const f = fieldErrors[field];
@@ -717,11 +826,23 @@
             button.setAttribute("aria-expanded", "false");
         });
         addKey.value = "";
-        if (assignmentId !== undefined) addId.value = assignmentId;
+        setKeyVisible(false);
+        // empty every time, unless a "Try again" asks for a specific assignment
+        addId.value = assignmentId !== undefined ? assignmentId : "";
         addSubmit.disabled = false;
         addSubmit.textContent = "Add";
         addDialog.showModal();
+        fitKeyField();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitKeyField);
         addKey.focus();
+
+        // fill in the last key that worked, unless the user started typing one meanwhile
+        const opened = ++addOpenCount;
+        rememberedKey().then(function (key) {
+            if (!key || opened !== addOpenCount || !addDialog.open || addKey.value) return;
+            addKey.value = key;
+            addId.focus();
+        });
     }
 
     function setBusy(busy, button, label) {
@@ -786,7 +907,7 @@
                 return;
             }
 
-            // Started: the key is not kept anywhere, also not in the pop-up.
+            // Started: the program now remembers the key, the pop-up does not need to.
             addKey.value = "";
             addId.value = "";
             addDialog.close();
@@ -814,6 +935,15 @@
         addId.focus();
     });
 
+    // A pasted Ans address becomes just the assignment id, e.g.
+    // https://ans.app/content/assignments/1234567/questions -> 1234567
+    addId.addEventListener("input", function () {
+        const value = addId.value.trim();
+        if (/^\d+$/.test(value)) return;
+        const id = parseAssignmentId(value);
+        if (id) addId.value = id;
+    });
+
     [addKey, addId].forEach(function (input) {
         input.addEventListener("input", function () {
             setFieldError(input === addKey ? "api_key" : "assignment_id", null);
@@ -836,10 +966,90 @@
             event.clientY >= box.top && event.clientY <= box.bottom;
         if (!inside) addDialog.close();
     });
-    // Never keep the key around once the pop-up is closed.
-    addDialog.addEventListener("close", function () { addKey.value = ""; });
+    // Do not keep the key in the page once the pop-up is closed (it is filled in again when it opens).
+    addDialog.addEventListener("close", function () {
+        addOpenCount += 1;
+        addKey.value = "";
+        setKeyVisible(false);
+    });
 
     document.getElementById("add-button").addEventListener("click", function () { openAddDialog(); });
+
+    // ---------------------------------------------------------------- incomplete assignments
+
+    const incompleteDialog = document.getElementById("incomplete-dialog");
+    const incompleteTitle = document.getElementById("incomplete-dialog-title");
+    const incompleteName = document.getElementById("incomplete-name");
+    const incompleteAsk = document.getElementById("incomplete-ask");
+    const incompleteFailed = document.getElementById("incomplete-failed");
+    const incompleteError = document.getElementById("incomplete-error");
+    const incompleteRetry = document.getElementById("incomplete-retry");
+    let incompleteShown = null;   // the assignment the pop-up is about
+
+    function showIncomplete(assignment) {
+        incompleteShown = assignment;
+        const compute = assignment.incomplete_stage === "compute";
+        incompleteTitle.textContent = "This assignment is incomplete";
+        incompleteName.textContent = assignment.name;
+        document.getElementById("incomplete-text-fetch").hidden = compute;
+        document.getElementById("incomplete-text-compute").hidden = !compute;
+        incompleteAsk.hidden = false;
+        incompleteFailed.hidden = true;
+        incompleteError.hidden = true;
+        incompleteRetry.disabled = false;
+        incompleteRetry.textContent = "Try again";
+        incompleteDialog.showModal();
+        incompleteRetry.focus();
+    }
+
+    function showRetryFailed(assignmentId) {
+        incompleteTitle.textContent = "That didn't work...";
+        document.getElementById("incomplete-failed-id").textContent = String(assignmentId);
+        incompleteAsk.hidden = true;
+        incompleteFailed.hidden = false;
+        document.getElementById("incomplete-dialog-close").focus();
+    }
+
+    incompleteRetry.addEventListener("click", async function () {
+        if (!incompleteShown || incompleteRetry.disabled) return;
+        const assignment = incompleteShown;
+        incompleteError.hidden = true;
+        incompleteRetry.disabled = true;
+        incompleteRetry.textContent = assignment.incomplete_stage === "compute" ? "Starting…" : "Checking with Ans…";
+        try {
+            const response = await fetch("/api/assignments/" + encodeURIComponent(assignment.id) + "/retry",
+                {method: "POST"});
+            const data = await response.json().catch(function () { return null; });
+            if (response.status === 409 && data && data.code === "retry_failed") {
+                if (incompleteShown === assignment) showRetryFailed(assignment.id);
+                return;
+            }
+            if (!response.ok) throw new Error((data && data.error) || ("The server answered " + response.status + "."));
+
+            incompleteDialog.close();
+            // the assignment moves to "In progress"
+            clearTimeout(pollTimer);
+            running.add(data.retrieval.assignment_id);
+            await poll();
+            await load();
+        } catch (e) {
+            incompleteError.textContent = e.message;
+            incompleteError.hidden = false;
+        } finally {
+            incompleteRetry.disabled = false;
+            incompleteRetry.textContent = "Try again";
+        }
+    });
+
+    document.getElementById("incomplete-dialog-close").addEventListener("click", function () { incompleteDialog.close(); });
+    incompleteDialog.addEventListener("click", function (event) {
+        if (event.target !== incompleteDialog) return;
+        const box = incompleteDialog.getBoundingClientRect();
+        const inside = event.clientX >= box.left && event.clientX <= box.right &&
+            event.clientY >= box.top && event.clientY <= box.bottom;
+        if (!inside) incompleteDialog.close();
+    });
+    incompleteDialog.addEventListener("close", function () { incompleteShown = null; });
 
     load();
 })();

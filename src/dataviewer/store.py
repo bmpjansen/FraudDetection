@@ -421,7 +421,10 @@ def get_assignment_tree() -> dict:
                 "questions": questions,
             })
 
-        if not exercises:
+        incomplete = incomplete_stage(info["retrieval_state"])
+        # An assignment whose fetch was interrupted before any answer was saved is still shown, so it
+        # can be fetched again or deleted.
+        if not exercises and incomplete != "fetch":
             continue
 
         flag_counts = flags.count_flags(assignment_id)
@@ -435,8 +438,10 @@ def get_assignment_tree() -> dict:
             "name": info["name"],
             "added_at": info["added_at"],
             "added_at_estimated": info["added_at_estimated"],
-            # the last retrieval was interrupted or failed, so answers may be missing
-            "incomplete": info["retrieval_state"] in ("running", "failed"),
+            # the last retrieval was interrupted or failed, so answers or edit distances may be missing
+            "incomplete": incomplete is not None,
+            # "fetch": stopped while fetching from Ans; "compute": stopped while computing edit distances
+            "incomplete_stage": incomplete,
             "n_answers": sum(e["n_answers"] for e in exercises),
             "n_flags": flag_counts["total"],
             "exercises": exercises,  # in Ans id order (roughly the order they were created)
@@ -460,6 +465,51 @@ def get_assignment_tree() -> dict:
     out.sort(key=lambda c: c["first_added_at"], reverse=True)
 
     return {"courses": out}
+
+
+def incomplete_stage(retrieval_state: str | None) -> str | None:
+    """
+    Where the last retrieval of an assignment stopped, from meta.json's "retrieval_state":
+        "fetching" (or "running", written by older versions), "failed"   -> "fetch"
+        "computing" (all answers fetched, edit distances not all done)  -> "compute"
+        "done", or no state (fetched before meta.json existed)          -> None
+    """
+    if retrieval_state in ("fetching", "running", "failed"):
+        return "fetch"
+    if retrieval_state == "computing":
+        return "compute"
+    return None
+
+
+def get_incomplete_stage(assignment_id: int) -> str | None:
+    assignment_dir = _response_dir / str(assignment_id)
+    if not assignment_dir.is_dir():
+        return None
+    return incomplete_stage(read_meta(assignment_dir).get("retrieval_state"))
+
+
+def response_batches(assignment_id: int) -> list[list[dict]]:
+    """
+    The answers of an assignment on disk, grouped per student (Ans result) like the fetcher queues them
+    for the edit distance computation: a list of batches of {"base_path", "rel_file_path"}.
+    """
+    groups: dict = {}
+    assignment_dir = _response_dir / str(assignment_id)
+    for exercise_id, exercise_dir in _int_dirs(assignment_dir):
+        for question_id, question_dir in _int_dirs(exercise_dir):
+            for response_id, path in _response_files(question_dir):
+                try:
+                    result_id = _first_value(_load_pickle(path, []), "result_id")
+                except Exception as e:
+                    logger.warning(f"Could not read response {path.relative_to(_response_dir)}: {e}")
+                    continue
+                # without a result id, the answer is computed on its own
+                key = ("result", result_id) if result_id is not None else ("response", response_id)
+                groups.setdefault(key, []).append({
+                    "base_path": _response_dir,
+                    "rel_file_path": path.relative_to(_response_dir),
+                })
+    return list(groups.values())
 
 
 def has_answers(assignment_id: int) -> bool:

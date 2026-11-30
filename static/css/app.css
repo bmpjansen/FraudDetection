@@ -447,15 +447,20 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
     min-height: 0;
     overflow-y: auto;
     display: grid;
-    grid-template-columns: minmax(0, max-content) max-content max-content;
+    /* the last, empty column takes the rest of the width, so the messages (which span all columns) are
+       as wide as the pop-up; the spacing between columns is a margin, so that column adds no gap */
+    grid-template-columns: minmax(0, max-content) max-content max-content minmax(0, 1fr);
     row-gap: 9.5px;
     align-content: start;
     align-items: center;
-    column-gap: 12px;
 }
 .fd-list, .fd-row, .fd-open-all-row { display: contents; }
+.fd-row > :nth-child(1) { grid-column: 1; }
+.fd-row > :nth-child(2) { grid-column: 2; margin-left: 12px; }
+.fd-row > :nth-child(3) { grid-column: 3; margin-left: 12px; }
+.fd-open-all-row[hidden] { display: none; }
 .fd-list { margin: 0; padding: 0; list-style: none; }
-.fd-open-all-row > * { grid-column: 2 / 4; justify-self: start; }
+.fd-open-all-row > * { grid-column: 2 / 4; justify-self: start; margin-left: 12px; }
 /* the messages span the whole width but never make the pop-up wider: their text wraps instead */
 .fd-table > .fd-status { grid-column: 1 / -1; contain: inline-size; margin: 0; }
 
@@ -499,7 +504,10 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .add-button-small:hover:not(:disabled), .add-button-small:focus-visible { background: var(--orange-hover); }
 .add-button-small:disabled { opacity: .6; cursor: default; }
 
-.add-dialog { max-width: 388.5px; padding: 24px 23px 16px; }
+/* The API key field fits exactly 43 password dots: landing.js measures them (the browser and system decide
+   what a dot looks like) in --key-dots-width. Dialog = dots + room for the caret + field padding (7 + 33)
+   and border (2 + 2) + dialog padding (23 + 23). */
+.add-dialog { max-width: calc(var(--key-dots-width, 406px) + 2px + 40px + 4px + 46px); padding: 24px 23px 16px; }
 .add-dialog .fd-header { margin-bottom: 18.5px; }
 
 .add-field { margin-bottom: 15.5px; }
@@ -531,7 +539,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
     border-radius: 7px;
     background: var(--background);
     color: var(--label);
-    font-size: 10pt;
+    font-size: 13.5pt;          /* as large as the fields */
 }
 .add-help b { color: var(--text); }
 .nowrap { white-space: nowrap; }
@@ -539,15 +547,45 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .add-input {
     display: block;
     width: 100%;
-    height: 27px;
+    height: 31px;
     padding: 0 7px;
     border: 2px solid var(--label);
     border-radius: 4px;
     background: #fff;
     color: var(--text);
     font: inherit;
-    font-size: 12pt;
+    font-size: 13.5pt;          /* as large as the student ids in the flag list */
 }
+/* the API key field with the eye button inside its right end */
+.add-input-wrap { position: relative; }
+.add-input.has-reveal { padding-right: 33px; }
+.reveal-button {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 21px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--label);
+    cursor: pointer;
+}
+.reveal-button svg { width: 19px; height: 19px; }
+.reveal-button:hover, .reveal-button:focus-visible { color: var(--navy); background: var(--pill); }
+.reveal-button .icon-hide, .reveal-button[aria-pressed="true"] .icon-show { display: none; }
+.reveal-button[aria-pressed="true"] .icon-hide { display: block; }
+/* Edge adds its own eye button to password fields */
+.add-input::-ms-reveal, .add-input::-ms-clear { display: none; }
+
+/* the assignment id: exactly 7 digits wide (equal-width digits; 7ch + padding + border + room for the caret) */
+#add-assignment-id { width: calc(7.5ch + 14px + 4px + 2px); font-variant-numeric: tabular-nums; }
+
 .add-input:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 2.5px rgba(20, 1, 77, .15); }
 .add-input.invalid { border-color: var(--danger); }
 .add-input.invalid:focus { box-shadow: 0 0 0 2.5px rgba(166, 0, 0, .15); }
@@ -599,21 +637,46 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
     .is-running .retrieval-icon, .progress.indeterminate .progress-fill { animation-duration: 4s; }
 }
 
-.incomplete-tag {
+/* ---------- Sections: Incomplete assignments, In progress, Loaded assignments ---------- */
+
+.list-section + .list-section { margin-top: 9px; }
+
+/* An assignment whose last fetch did not finish: only its name, delete and "Incomplete" */
+.assignment.incomplete .assignment-name { padding-left: 4px; cursor: default; }
+
+/* "Incomplete": yellow, as large as "View answers" (large), whose place it takes */
+.incomplete-button {
     display: inline-flex;
     align-items: center;
-    gap: 3.5px;
-    height: 23px;
-    padding: 0 7.5px;
-    border-radius: 5.5px;
-    background: var(--warning-bg);
+    gap: 5px;
+    height: 29px;
+    padding: 0 12px 0 9px;
+    border: 0;
+    border-radius: 6.5px;
+    background: var(--warning-bg);   /* like the pop-up warning in the flag list */
     color: var(--warning);
-    font-size: 9pt;
-    font-weight: 700;
+    font: inherit;
+    font-size: 14pt;
     line-height: 1;
-    cursor: help;
+    white-space: nowrap;
+    cursor: pointer;
 }
-.incomplete-tag svg { width: 14px; height: 14px; }
+.incomplete-button:hover, .incomplete-button:focus-visible { background: #ffeca0; }
+.incomplete-button svg { width: 19px; height: 19px; }
+
+.incomplete-dialog { max-width: 452px; }
+.incomplete-name { margin: 12px 0 8.5px; font-weight: 700; overflow-wrap: anywhere; }
+.incomplete-text { margin: 0 0 8.5px; }
+/* the assignment id in "That didn't work...": bold on a grey rounded rectangle */
+.id-chip {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 5.5px;
+    background: var(--pill);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+}
 
 .assignment { transition: box-shadow .6s ease, border-color .6s ease; }
 .assignment.just-added { border-color: var(--orange-hover); box-shadow: 0 0 0 3px rgba(255, 159, 114, .4); }

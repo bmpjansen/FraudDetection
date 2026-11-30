@@ -3,14 +3,24 @@
 {% block title %}FraudDetection · Loaded assignments{% endblock %}
 
 {% block content %}
-    <h1 class="page-title">Loaded assignments</h1>
+    <!-- Assignments whose last fetch did not finish, filled by landing.js -->
+    <section id="incomplete-section" class="list-section" aria-labelledby="incomplete-title" hidden>
+        <h1 id="incomplete-title" class="page-title">Incomplete assignments</h1>
+        <div id="incomplete-list" class="assignment-list"></div>
+    </section>
 
     <!-- Assignments that are being fetched from Ans (progress cards), filled by landing.js -->
-    <div id="retrieval-list" class="retrieval-list" aria-live="polite"></div>
+    <section id="retrieval-section" class="list-section" aria-labelledby="retrieval-title" hidden>
+        <h1 id="retrieval-title" class="page-title">In progress</h1>
+        <div id="retrieval-list" class="retrieval-list" aria-live="polite"></div>
+    </section>
 
-    <div id="assignment-list" class="assignment-list" aria-live="polite">
-        <p class="status-message">Loading assignments…</p>
-    </div>
+    <section class="list-section" aria-labelledby="loaded-title">
+        <h1 id="loaded-title" class="page-title">Loaded assignments</h1>
+        <div id="assignment-list" class="assignment-list" aria-live="polite">
+            <p class="status-message">Loading assignments…</p>
+        </div>
+    </section>
 
     <div class="add-bar">
         <button id="add-button" class="add-button" type="button">
@@ -60,7 +70,7 @@
         </div>
     </dialog>
 
-    <!-- Add assignment: fetch one assignment from Ans. The API key is only sent along, never stored. -->
+    <!-- Add assignment: fetch one assignment from Ans. The last key Ans accepted is filled in (see ans_keys.py). -->
     <dialog id="add-dialog" class="dialog add-dialog" aria-labelledby="add-dialog-title">
         <div class="fd-header">
             <button id="add-dialog-close" class="icon-button dialog-close" type="button" title="Close (Esc)">
@@ -79,10 +89,19 @@
                 </div>
                 <p id="add-api-key-help" class="add-help" hidden>
                     Create one on <a href="https://ans.app/users/api_tokens" target="_blank" rel="noopener">ans.app/users/api_tokens</a>.
-                    It is only used to fetch this assignment and is not saved anywhere, so you fill it in every time.
+                    The last key that worked is remembered on this computer and filled in here next time.
                 </p>
-                <input id="add-api-key" class="add-input" type="password" autocomplete="off" spellcheck="false"
-                       data-lpignore="true" data-1p-ignore aria-describedby="add-api-key-error">
+                <div class="add-input-wrap">
+                    <input id="add-api-key" class="add-input has-reveal" type="password" autocomplete="off" spellcheck="false"
+                           data-lpignore="true" data-1p-ignore aria-describedby="add-api-key-error">
+                    <!-- Material Symbols Rounded "visibility" / "visibility_off" -->
+                    <button id="add-api-key-reveal" class="reveal-button" type="button" aria-controls="add-api-key"
+                            aria-pressed="false" title="Show the API key">
+                        <svg class="icon icon-show" viewBox="0 -960 960 960" aria-hidden="true"><path d="M607.5-372.5Q660-425 660-500t-52.5-127.5Q555-680 480-680t-127.5 52.5Q300-575 300-500t52.5 127.5Q405-320 480-320t127.5-52.5Zm-204-51Q372-455 372-500t31.5-76.5Q435-608 480-608t76.5 31.5Q588-545 588-500t-31.5 76.5Q525-392 480-392t-76.5-31.5ZM235.5-272Q125-344 61-462q-5-9-7.5-18.5T51-500q0-10 2.5-19.5T61-538q64-118 174.5-190T480-800q134 0 244.5 72T899-538q5 9 7.5 18.5T909-500q0 10-2.5 19.5T899-462q-64 118-174.5 190T480-200q-134 0-244.5-72ZM480-500Zm207.5 160.5Q782-399 832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280q113 0 207.5-59.5Z"/></svg>
+                        <svg class="icon icon-hide" viewBox="0 -960 960 960" aria-hidden="true"><path d="M607-627q29 29 42.5 66t9.5 76q0 15-11 25.5T622-449q-15 0-25.5-10.5T586-485q5-26-3-50t-25-41q-17-17-41-26t-51-4q-15 0-25.5-11T430-643q0-15 10.5-25.5T466-679q38-4 75 9.5t66 42.5Zm-127-93q-19 0-37 1.5t-36 5.5q-17 3-30.5-5T358-742q-5-16 3.5-31t24.5-18q23-5 46.5-7t47.5-2q137 0 250.5 72T904-534q4 8 6 16.5t2 17.5q0 9-1.5 17.5T905-466q-18 40-44.5 75T802-327q-12 11-28 9t-26-16q-10-14-8.5-30.5T753-392q24-23 44-50t35-58q-50-101-144.5-160.5T480-720Zm0 520q-134 0-245-72.5T60-463q-5-8-7.5-17.5T50-500q0-10 2-19t7-18q20-40 46.5-76.5T166-680l-83-84q-11-12-10.5-28.5T84-820q11-11 28-11t28 11l680 680q11 11 11.5 27.5T820-84q-11 11-28 11t-28-11L624-222q-35 11-71 16.5t-73 5.5ZM222-624q-29 26-53 57t-41 67q50 101 144.5 160.5T480-280q20 0 39-2.5t39-5.5l-36-38q-11 3-21 4.5t-21 1.5q-75 0-127.5-52.5T300-500q0-11 1.5-21t4.5-21l-84-82Zm319 93Zm-151 75Z"/></svg>
+                        <span class="visually-hidden">Show the API key</span>
+                    </button>
+                </div>
                 <p id="add-api-key-error" class="add-field-error" hidden></p>
             </div>
 
@@ -93,9 +112,9 @@
                             title="What is this?"><svg class="icon" viewBox="0 0 15.00 15.00" aria-hidden="true"><path d="m 8.13,11.72 q 0.26,-0.26 0.26,-0.66 q 0,-0.39 -0.26,-0.66 q -0.27,-0.26 -0.66,-0.26 q -0.39,0 -0.66,0.26 q -0.26,0.27 -0.26,0.66 q 0,0.39 0.26,0.66 q 0.27,0.27 0.66,0.27 q 0.39,0 0.66,-0.27 z m -0.63,3.26 q -1.55,0 -2.92,-0.59 q -1.36,-0.59 -2.37,-1.60 q -1.01,-1.00 -1.60,-2.37 q -0.59,-1.37 -0.59,-2.92 q 0,-1.56 0.59,-2.92 q 0.59,-1.37 1.60,-2.37 q 1.01,-1.02 2.37,-1.60 q 1.37,-0.59 2.92,-0.59 q 1.55,0 2.92,0.59 q 1.37,0.59 2.37,1.60 q 1.01,1.01 1.60,2.37 q 0.59,1.36 0.59,2.92 q 0,1.56 -0.59,2.92 q -0.59,1.36 -1.60,2.37 q -1.01,1.01 -2.37,1.60 q -1.36,0.59 -2.92,0.59 z m 0,-1.49 q 2.51,0 4.25,-1.74 q 1.74,-1.73 1.73,-4.25 q 0,-2.52 -1.73,-4.25 q -1.73,-1.74 -4.25,-1.74 q -2.52,0 -4.25,1.74 q -1.72,1.73 -1.74,4.25 q -0.02,2.52 1.74,4.25 q 1.76,1.74 4.25,1.74 z m 0,-6.00 z m 0.07,-3.22 q 0.47,0 0.81,0.30 q 0.34,0.30 0.34,0.75 q 0,0.41 -0.25,0.72 q -0.25,0.31 -0.56,0.60 q -0.42,0.37 -0.75,0.82 q -0.32,0.45 -0.32,1.02 q 0,0.26 0.19,0.44 q 0.19,0.17 0.45,0.17 q 0.28,0 0.48,-0.18 q 0.19,-0.18 0.25,-0.47 q 0.07,-0.39 0.33,-0.70 q 0.26,-0.30 0.56,-0.59 q 0.43,-0.41 0.74,-0.90 q 0.30,-0.48 0.30,-1.08 q 0,-0.95 -0.78,-1.56 q -0.78,-0.61 -1.80,-0.60 q -0.71,0 -1.35,0.30 q -0.64,0.30 -0.98,0.92 q -0.13,0.22 -0.08,0.47 q 0.04,0.24 0.25,0.38 q 0.26,0.15 0.54,0.09 q 0.28,-0.06 0.47,-0.31 q 0.20,-0.28 0.50,-0.43 q 0.30,-0.15 0.64,-0.15 z"/></svg><span class="visually-hidden"> Help for the assignment id</span></button>
                 </div>
                 <p id="add-assignment-id-help" class="add-help" hidden>
-                    The number in the Ans address of the assignment: for
-                    <span class="nowrap">ans.app/content/assignments/<b>1234567</b>/questions</span> it is <b>1234567</b>.
-                    You can also paste the whole address.
+                    The number in the Ans address of the assignment: e.g. for
+                    <span class="nowrap">ans.app/grading/assignments/<b>1234567</b>/questions</span> it is <b>1234567</b>.
+                    You can also paste whole URLs.
                 </p>
                 <input id="add-assignment-id" class="add-input" type="text" inputmode="numeric" autocomplete="off"
                        spellcheck="false" aria-describedby="add-assignment-id-error">
@@ -119,6 +138,38 @@
                 <button id="add-exists-back" class="pill-button" type="button">Go back</button>
                 <button id="add-exists-overwrite" class="add-button-small" type="button">Re-fetch and overwrite</button>
             </div>
+        </div>
+    </dialog>
+
+    <!-- "Incomplete" on an assignment whose last fetch did not finish -->
+    <dialog id="incomplete-dialog" class="dialog incomplete-dialog" aria-labelledby="incomplete-dialog-title">
+        <div class="fd-header">
+            <button id="incomplete-dialog-close" class="icon-button dialog-close" type="button" title="Close (Esc)">
+                <svg class="icon" viewBox="0 0 25.12 25.12" aria-hidden="true"><path d="m 23.11,23.11 l -21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/><path d="m 2,23.11 l 21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="visually-hidden">Close</span>
+            </button>
+            <h2 id="incomplete-dialog-title" class="dialog-title">This assignment is incomplete</h2>
+        </div>
+        <p id="incomplete-name" class="incomplete-name"></p>
+
+        <!-- the first view: explanation + Try again -->
+        <div id="incomplete-ask">
+            <p id="incomplete-text-fetch" class="incomplete-text">The program was closed before loading all of its
+                data from ANS. Try adding it again to load all student answers.</p>
+            <p id="incomplete-text-compute" class="incomplete-text" hidden>All data was fetched from ANS, but the
+                program was closed while computing the edit distances. Click the button below to restart this
+                computation.</p>
+            <p id="incomplete-error" class="add-field-error" hidden></p>
+            <div class="dialog-buttons">
+                <button id="incomplete-retry" class="add-button-small" type="button">Try again</button>
+            </div>
+        </div>
+
+        <!-- shown instead when none of the remembered API keys works -->
+        <div id="incomplete-failed" hidden>
+            <p class="incomplete-text">The assignment could not be loaded using the previously supplied ANS key.
+                To add this assignment, add it as a new one from the homepage using a valid API key and
+                assignment ID <b id="incomplete-failed-id" class="id-chip"></b>.</p>
         </div>
     </dialog>
 {% endblock %}

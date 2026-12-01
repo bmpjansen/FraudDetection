@@ -119,11 +119,17 @@ def other_flagged(assignment_id: int, exercise_id: int, question_id: int, respon
 
 def count_flags(assignment_id: int) -> dict:
     """
-    Number of flags of one assignment: {"total": n, "exercises": {e: n}, "questions": {(e, q): n}}.
+    Number of flags of one assignment: {"total": n, "students": n, "exercises": {e: n}, "questions": {(e, q): n}}.
+    "students" is the number of different students with a flagged answer.
     """
-    out = {"total": 0, "exercises": {}, "questions": {}}
+    out = {"total": 0, "students": 0, "exercises": {}, "questions": {}}
+    students = set()
     for flag in get_flags(assignment_id):
         e, q = flag.get("exercise_id"), flag.get("question_id")
+        # a flag without a known student counts as a student of its own
+        students.add(student_key(flag.get("user_id"), flag.get("result_id"))
+                     or f"answer:{e}/{q}/{flag.get('response_id')}")
+        out["students"] = len(students)
         out["total"] += 1
         out["exercises"][e] = out["exercises"].get(e, 0) + 1
         out["questions"][(e, q)] = out["questions"].get((e, q), 0) + 1

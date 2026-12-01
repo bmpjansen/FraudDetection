@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 META_FILE = "meta.json"
 SUMMARY_FILE = "answers-summary.json"
 # Bump when the fields of a summary entry change, so old summary files are rebuilt
-SUMMARY_VERSION = 1
+SUMMARY_VERSION = 2   # 2: answers starting with the predefined answer have one snapshot less
 NAME_FILE = "name.txt"
 
 HTML_MODES = ("Strip", "Keep", "Show")
@@ -327,6 +327,19 @@ def _split_history(history: list) -> tuple[int | None, list[int]]:
     return template_index, numbered
 
 
+def _starts_with_template(history: list, template_index: int | None, numbered: list[int]) -> bool:
+    """
+    Whether the student's first snapshot is just the predefined answer. Ans saves the predefined answer
+    as the first snapshot, so it would be shown twice (as snapshot 0 and 1); then that first snapshot
+    takes the place of snapshot 0 (it has a timestamp, the artificial entry has not).
+    """
+    if template_index is None or not numbered:
+        return False
+    template = history[template_index]["changes"]["content"]
+    first = history[numbered[0]]["changes"]["content"]
+    return first == template or _strip(first) == _strip(template)
+
+
 def _first_value(history: list, key: str):
     for version in history:
         if isinstance(version, dict) and version.get(key) is not None:
@@ -392,11 +405,18 @@ def _summarize(assignment_id: int, exercise_id: int, question_id: int, path: Pat
         logger.warning(f"Could not read result {result_path.relative_to(_results_dir)}: {e}")
         result = None
 
-    _, numbered = _split_history(history)
+    template_index, numbered = _split_history(history)
+    largest_edit = int(result["max"]) if result else 0
+    if _starts_with_template(history, template_index, numbered):
+        # snapshot 0 is the first real snapshot (see get_answer): its edit distance does not count
+        aligned = _align_results(history, result)
+        numbered = numbered[1:]
+        if result:
+            largest_edit = max((aligned[i][1] or 0 for i in numbered), default=0)
     return {
         "user_id": _first_value(history, "user_id"),
         "result_id": _first_value(history, "result_id"),
-        "largest_edit": int(result["max"]) if result else 0,
+        "largest_edit": largest_edit,
         "n_snapshots": len(numbered),
         "computed": result is not None,
     }
@@ -536,6 +556,7 @@ def get_assignment_tree() -> dict:
             "incomplete_stage": incomplete,
             "n_answers": sum(e["n_answers"] for e in exercises),
             "n_flags": flag_counts["total"],
+            "n_flagged_students": flag_counts["students"],
             "exercises": exercises,  # in Ans id order (roughly the order they were created)
         }
 
@@ -626,9 +647,12 @@ def assignment_name(assignment_id: int) -> str | None:
     return _assignment_info(assignment_dir, assignment_id)["name"]
 
 
-def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None) -> dict:
+def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None,
+                   user_id: int | None = None, result_id: int | None = None, flagged_only: bool = False) -> dict:
     """
     Names of a scope, for the header of the answer view. Raises KeyError if it does not exist.
+    A scope can also be the answers of one student (`student`: the Ans user id, or else result id)
+    or only the flagged answers (`flagged`).
     """
     assignment_dir = _response_dir / str(assignment_id)
     if not assignment_dir.is_dir():
@@ -639,6 +663,9 @@ def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_
         "assignment": {"id": assignment_id, "name": info["name"]},
         "exercise": None,
         "question": None,
+        "student": ({"user_id": user_id, "result_id": result_id if user_id is None else None}
+                    if user_id is not None or result_id is not None else None),
+        "flagged": flagged_only,
         "course": info["course"],
     }
 
@@ -657,10 +684,12 @@ def get_scope_info(assignment_id: int, exercise_id: int | None = None, question_
     return scope
 
 
-def get_answers(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None) -> list[dict]:
+def get_answers(assignment_id: int, exercise_id: int | None = None, question_id: int | None = None,
+                user_id: int | None = None, result_id: int | None = None, flagged_only: bool = False) -> list[dict]:
     """
     One entry per student per question in the scope, sorted by largest edit (descending).
-    `flagged` says whether that answer is flagged.
+    `flagged` says whether that answer is flagged. With user_id (or else result_id) only that student's
+    answers, with flagged_only only the flagged answers.
     """
     flagged = {(f.get("exercise_id"), f.get("question_id"), f.get("response_id"))
                for f in flags.get_flags(assignment_id)}
@@ -668,6 +697,12 @@ def get_answers(assignment_id: int, exercise_id: int | None = None, question_id:
                for a in _load_answers(assignment_id)
                if (exercise_id is None or a["exercise_id"] == exercise_id)
                and (question_id is None or a["question_id"] == question_id)]
+    if user_id is not None:
+        answers = [a for a in answers if a["user_id"] == user_id]
+    elif result_id is not None:
+        answers = [a for a in answers if a["user_id"] is None and a["result_id"] == result_id]
+    if flagged_only:
+        answers = [a for a in answers if a["flagged"]]
 
     answers.sort(key=lambda a: (-a["largest_edit"],
                                 a["user_id"] if a["user_id"] is not None else float("inf"),
@@ -693,6 +728,8 @@ def get_answer(assignment_id: int, exercise_id: int, question_id: int, response_
 
     Snapshot 0 is the predefined answer if the question has one, otherwise an empty text.
     Snapshots 1..n are the real snapshots, oldest first.
+    If the first real snapshot is just the predefined answer (Ans saves that one first), it becomes
+    snapshot 0 instead of the artificial entry, with its timestamp, so it is not shown twice.
     `factorization` lists the phrase lengths of the HTML-stripped text (0 = a newly typed character,
     >0 = a phrase copied from earlier text), so it only matches `text` when html_mode is "Strip".
     """
@@ -710,7 +747,19 @@ def get_answer(assignment_id: int, exercise_id: int, question_id: int, response_
     aligned = _align_results(history, result)
     template_index, numbered = _split_history(history)
 
-    if template_index is not None:
+    if _starts_with_template(history, template_index, numbered):
+        first = numbered[0]
+        numbered = numbered[1:]
+        factorization, _ = aligned[first]
+        snapshot0 = {
+            "number": 0,
+            "is_template": True,
+            "timestamp": history[first].get("timestamp"),
+            "text": _render(history[first]["changes"]["content"], html_mode),
+            "edit_distance": 0,
+            "factorization": factorization,
+        }
+    elif template_index is not None:
         factorization, _ = aligned[template_index]
         snapshot0 = {
             "number": 0,

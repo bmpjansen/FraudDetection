@@ -2,6 +2,7 @@
 // Data: GET /api/answers?assignment=&exercise=&question=   (scope + answers sorted by largest edit)
 //       GET /api/answers/<a>/<e>/<q>/<r>?html=Strip|Keep|Show   (one answer with all its snapshots)
 // Snapshot N is shown on the right, N-1 on the left. Snapshot 0 is empty, or the predefined answer.
+// N-2 and N+1 peek in at the edges of the screen; a click on one goes there.
 // ↑/↓ and the arrows at the top right go through the student answers; the number between them
 // opens a list of all student answers.
 // The bar chart at the bottom has one bar per snapshot; clicking a bar or dragging the black line
@@ -36,10 +37,7 @@
         gap: $("av-gap"),
         html: $("av-html"),
         highlight: $("av-highlight"),
-        timeLeft: $("av-time-left"),
-        timeRight: $("av-time-right"),
-        paneLeft: $("av-pane-left"),
-        paneRight: $("av-pane-right"),
+        track: $("av-track"),
         status: $("av-status"),
         jump: $("av-jump"),
         first: $("av-first"),
@@ -52,6 +50,15 @@
         flag: $("av-flag"),
         flagLabel: $("av-flag-label"),
         otherFlagged: $("av-other-flagged"),
+        studentFlags: $("av-student-flags"),
+        flagsTip: $("av-flags-tip"),
+        flagsTipUser: $("ft-user"),
+        flagsTipList: $("ft-list"),
+        scopeDialog: $("scope-dialog"),
+        scopeDialogPart: $("scope-dialog-part"),
+        scopeDialogAssignment: $("scope-dialog-assignment"),
+        scopeDialogCancel: $("scope-dialog-cancel"),
+        scopeDialogContinue: $("scope-dialog-continue"),
         chart: $("av-chart"),
         chartBars: $("av-chart-bars"),
         chartHandle: $("av-chart-handle"),
@@ -63,12 +70,18 @@
         targetIndex: 0,      // which of them is open or being loaded (for quick ↑/↓ presses)
         answer: null,        // the open answer (GET /api/answers/<a>/<e>/<q>/<r>)
         n: 1,                // snapshot shown on the right
+        slots: new Map(),    // snapshot number -> its slot (pane with its time)
+        slotsFor: null,      // the answer the slots show (null: build them again)
         htmlMode: loadSetting(HTML_MODE_KEY, "Strip", HTML_MODES),
         highlight: loadSetting(HIGHLIGHT_KEY, "on", ["on", "off"]) === "on",
         requestId: 0,        // to ignore answers to outdated requests
         flags: [],           // all flags of the assignment, also outside the scope (see flags.py)
         flagBusy: false,     // a flag is being saved
-        otherFlaggedPulsedFor: null,   // the answer for which "Another answer ... was flagged" last pulsed
+        pulseCheckedFor: null,   // the answer for which it was decided whether the flag count pulses
+        openedViaList: null,     // the answer opened from the list under the flag count (it does not pulse)
+        scope: null,         // what is being looked at (GET /api/answers: scope)
+        allAnswers: null,    // the answer summaries of the whole assignment (for the list under the flag count)
+        pendingAnswer: null, // the answer to open in another selection (scope pop-up)
     };
 
     // ---------------------------------------------------------------- settings remembered per browser
@@ -177,7 +190,10 @@
 
     // Text with its phrases coloured: a factor of length 0 is one newly typed character,
     // a factor of length k > 0 is a phrase of k characters copied from earlier text.
+    // The lengths count Unicode characters (Python), not JavaScript string units: an emoji such as 👍 is
+    // one character but two string units, so the text is split into characters first.
     function highlightedFragment(text, factorization) {
+        const chars = Array.from(text);
         const fragment = document.createDocumentFragment();
         let i = 0, colour = 0, newRun = "";
 
@@ -191,22 +207,22 @@
         };
 
         for (const length of factorization) {
-            if (i >= text.length) break;
+            if (i >= chars.length) break;
             if (length === 0) {
-                newRun += text[i];
+                newRun += chars[i];
                 i += 1;
                 continue;
             }
             flushNew();
             const span = document.createElement("span");
             span.className = `hl-copy hl-${colour}`;
-            span.textContent = text.slice(i, i + length);
+            span.textContent = chars.slice(i, i + length).join("");
             fragment.append(span);
             colour = (colour + 1) % 3;
             i += length;
         }
         // Should not happen, but never hide text: anything left over is shown as new
-        newRun += text.slice(i);
+        newRun += chars.slice(i).join("");
         flushNew();
         return fragment;
     }
@@ -220,7 +236,14 @@
         if (!snapshot) return;
 
         if (snapshot.number === 0) {
-            timeLabel.textContent = snapshot.is_template ? "Predefined answer" : "Empty";
+            // the student's first snapshot, when it is just the predefined answer (see store.get_answer)
+            const date = parseTime(snapshot.timestamp);
+            if (date) {
+                timeLabel.textContent = `${formatTime(date)} (Predefined answer)`;
+                timeLabel.title = snapshot.timestamp;
+            } else {
+                timeLabel.textContent = snapshot.is_template ? "Predefined answer" : "Empty";
+            }
         } else {
             const date = parseTime(snapshot.timestamp);
             timeLabel.textContent = date ? formatTime(date) : "Unknown time";
@@ -245,8 +268,73 @@
         if (!text.trim() && mode !== "Keep") pane.classList.add("is-empty");
     }
 
+    // ---------------------------------------------------------------- snapshots side by side
+    // One slot per snapshot, placed by its number (--k); the track is moved (--n) so that n-1 and n are in
+    // the middle. Only the slots of n-2 .. n+1 are kept.
+
+    function makeSlot(k, snapshot) {
+        const slot = element("div", "av-slot");
+        slot.style.setProperty("--k", k);
+        slot.dataset.k = k;
+        const time = element("div", "av-time");
+        const label = element("span");
+        time.append(label);
+        const pane = element("div", "av-pane");
+        slot.append(time, pane);
+        renderPane(pane, label, snapshot);
+        return slot;
+    }
+
+    // Make sure the slots of n-2 .. n+1 exist (the two in the middle always, the peeking ones if there
+    // is such a snapshot), and remove all others.
+    function syncSlots() {
+        const answer = state.answer, n = state.n;
+        for (let k = n - 2; k <= n + 1; k++) {
+            const middle = k === n - 1 || k === n;
+            const snapshot = (answer && answer.snapshots[k]) || null;
+            if (state.slots.has(k) || (!middle && !snapshot)) continue;
+            const slot = makeSlot(k, snapshot);
+            // keep them in order of number, so they are in the right order when stacked
+            const after = [...state.slots.keys()].filter((j) => j > k).sort((a, b) => a - b)[0];
+            ui.track.insertBefore(slot, after === undefined ? null : state.slots.get(after));
+            state.slots.set(k, slot);
+        }
+        for (const [k, slot] of state.slots) {
+            if (k < n - 2 || k > n + 1) {
+                slot.remove();
+                state.slots.delete(k);
+                continue;
+            }
+            const peek = k !== n - 1 && k !== n;
+            slot.classList.toggle("is-peek", peek);
+            slot.title = peek ? (k < n ? "Previous snapshot" : "Next snapshot") : "";
+            if (peek) slot.setAttribute("aria-hidden", "true");
+            else slot.removeAttribute("aria-hidden");
+        }
+    }
+
+    // Move the track to state.n
+    function moveTrack() {
+        if (state.slotsFor !== state.answer) {
+            ui.track.replaceChildren();
+            state.slots.clear();
+            state.slotsFor = state.answer;
+        }
+        ui.track.style.setProperty("--n", state.n);
+        syncSlots();
+    }
+
+    // A click on a snapshot peeking in at the side goes to it
+    ui.track.addEventListener("click", (event) => {
+        const slot = event.target.closest(".av-slot.is-peek");
+        if (!slot) return;
+        if (Number(slot.dataset.k) < state.n) actions.previous();
+        else actions.next();
+    });
+
     // ---------------------------------------------------------------- page state -> screen
 
+    // Show snapshot state.n (and n-1)
     function renderSnapshots() {
         const answer = state.answer;
         if (!answer) return;
@@ -256,10 +344,7 @@
         const right = answer.snapshots[n] || null;
         const left = answer.snapshots[n - 1] || null;
 
-        renderPane(ui.paneRight, ui.timeRight, right);
-        renderPane(ui.paneLeft, ui.timeLeft, left);
-        ui.paneLeft.scrollTop = 0;
-        ui.paneRight.scrollTop = 0;
+        moveTrack();
 
         // edit distance between the two
         const ed = right ? right.edit_distance : null;
@@ -284,11 +369,14 @@
 
     // Nothing to show (the answer could not be loaded)
     function clearSnapshots() {
-        for (const [pane, time] of [[ui.paneLeft, ui.timeLeft], [ui.paneRight, ui.timeRight]]) {
-            pane.replaceChildren();
-            pane.className = "av-pane is-empty";
-            time.textContent = "";
-        }
+        state.slotsFor = null;
+        state.slots.clear();
+        ui.track.style.setProperty("--n", 1);
+        ui.track.replaceChildren(...[0, 1].map((k) => {
+            const slot = makeSlot(k, null);
+            slot.querySelector(".av-pane").classList.add("is-empty");
+            return slot;
+        }));
         ui.edit.textContent = ui.largest.textContent = "–";
         ui.max.hidden = true;
         ui.gap.textContent = ui.question.textContent = "";
@@ -481,10 +569,10 @@
         return state.flags.some((f) => answerKey(f) === key);
     }
 
-    // Is another answer by the same student (in this assignment, in any question) flagged?
-    function otherAnswerFlagged(answer) {
-        const student = studentKey(answer), key = answerKey(answer);
-        return student !== null && state.flags.some((f) => studentKey(f) === student && answerKey(f) !== key);
+    // Number of flagged answers by the same student (in this assignment, in any question, this one included)
+    function studentFlagCount(answer) {
+        const student = studentKey(answer);
+        return student === null ? 0 : state.flags.filter((f) => studentKey(f) === student).length;
     }
 
     // Flag button, "another answer was flagged" and the flags in the student list
@@ -501,22 +589,139 @@
             ? "This student answer is flagged as possible fraud. Click to remove the flag (F)."
             : "Flag this student answer as possible fraud (F)";
 
-        const otherFlagged = Boolean(answer) && otherAnswerFlagged(answer);
-        ui.otherFlagged.hidden = !otherFlagged;
-        // a red pulse draws attention to it, once, when another student answer with it is opened
-        const pulseFor = otherFlagged ? answerKey(answer) : null;
-        if (pulseFor !== null && pulseFor !== state.otherFlaggedPulsedFor) {
-            ui.otherFlagged.classList.remove("is-pulsing");
-            void ui.otherFlagged.offsetWidth; // restart the animation
-            ui.otherFlagged.classList.add("is-pulsing");
+        renderStudentFlags();
+        // A red pulse draws attention to the flag count, once, when an answer is opened by a student with
+        // a flagged answer; not when this answer itself is flagged, nor when it was opened from the list
+        // under the flag count.
+        const key = answer ? answerKey(answer) : null;
+        if (key !== null && key !== state.pulseCheckedFor) {
+            state.pulseCheckedFor = key;
+            const viaList = key === state.openedViaList;
+            state.openedViaList = null;
+            if (studentFlagCount(answer) > 0 && !flagged && !viaList) {
+                ui.otherFlagged.classList.remove("is-pulsing");
+                void ui.otherFlagged.offsetWidth; // restart the animation
+                ui.otherFlagged.classList.add("is-pulsing");
+            }
         }
-        state.otherFlaggedPulsedFor = pulseFor;
 
         for (const flag of ui.studentList.querySelectorAll(".sl-flag")) {
             const summary = state.answers[Number(flag.dataset.index)];
             flag.hidden = !summary || !isFlagged(summary);
         }
     }
+
+    // ---------------------------------------------------------------- answers by this student
+
+    // "2 answers by this student were flagged" (in this assignment, this answer included), grey if none,
+    // and the list under it of all answers by this student to the assignment
+    function renderStudentFlags() {
+        const answer = state.answer;
+        const student = answer ? studentKey(answer) : null;
+        ui.studentFlags.hidden = student === null;
+        if (student === null) return;
+
+        const count = studentFlagCount(answer);
+        ui.otherFlagged.textContent = count === 0 ? "No answers by this student were flagged"
+            : count === 1 ? "1 answer by this student was flagged"
+            : `${count} answers by this student were flagged`;
+        ui.otherFlagged.classList.toggle("is-none", count === 0);
+        ui.flagsTipUser.textContent = answer.user_id ?? "Unknown student";
+
+        if (!state.allAnswers) {
+            ui.flagsTipList.replaceChildren(element("li", "ft-status", "Loading…"));
+            return;
+        }
+        const mine = state.allAnswers.filter((a) => studentKey(a) === student).sort(byQuestion);
+        const largest = Math.max(0, ...mine.map((a) => a.largest_edit || 0));
+        const current = answerKey(answer);
+        ui.flagsTipList.replaceChildren(...mine.map((a) => {
+            const row = element("li");
+            const button = element("button", "ft-row");
+            button.type = "button";
+            const isCurrent = answerKey(a) === current;
+            button.classList.toggle("is-current", isCurrent);
+            if (isCurrent) button.setAttribute("aria-current", "true");
+            button.title = isCurrent ? "This is the answer you are looking at" : "Open this answer";
+
+            const where = element("span", "ft-where");
+            where.append(element("span", "ft-exercise", a.exercise_name),
+                element("span", "ft-question", `\u00a0• Question ${a.question_name}`));
+            where.title = `${a.exercise_name} • Question ${a.question_name}`;
+
+            const flagCell = element("span", "ft-flag-cell");
+            if (isFlagged(a)) {
+                const flag = element("span", "sl-flag");
+                flag.title = "Flagged as possible fraud";
+                flag.append(svgIcon(ICON_FLAG));
+                flagCell.append(flag);
+            }
+
+            const barCell = element("span", "sl-bar-cell");
+            if (a.computed) {
+                const bar = element("span", "sl-bar", a.largest_edit);
+                bar.style.width = largest ? `max(2.8em, ${100 * a.largest_edit / largest}%)` : "2.8em";
+                barCell.append(bar);
+            } else {
+                barCell.append(element("span", "sl-not-computed", "not computed"));
+            }
+
+            button.append(where, flagCell, barCell);
+            button.addEventListener("click", () => openOtherAnswer(a));
+            row.append(button);
+            return row;
+        }));
+    }
+
+    // Order of the assignment: by exercise, then question ("a" .. "z", "aa", ...)
+    function byQuestion(a, b) {
+        return a.exercise_id - b.exercise_id
+            || a.question_name.length - b.question_name.length
+            || a.question_name.localeCompare(b.question_name, undefined, {numeric: true});
+    }
+
+    // Open an answer from the list: here if it is in the current selection, otherwise (after asking)
+    // in the list of all answers to the assignment
+    function openOtherAnswer(target) {
+        const key = answerKey(target);
+        if (state.answer && answerKey(state.answer) === key) return;
+        const index = state.answers.findIndex((a) => answerKey(a) === key);
+        if (document.activeElement) document.activeElement.blur(); // closes the list (when opened with the keyboard)
+        if (index >= 0) {
+            state.openedViaList = key;
+            goToStudent(index);
+            return;
+        }
+        state.pendingAnswer = target;
+        ui.scopeDialogPart.replaceChildren(...scopeDescription(state.scope, true));
+        ui.scopeDialogAssignment.textContent = state.scope.assignment.name;
+        ui.scopeDialog.showModal();
+        ui.scopeDialogContinue.focus();
+    }
+
+    ui.scopeDialogCancel.addEventListener("click", () => ui.scopeDialog.close());
+    ui.scopeDialog.addEventListener("click", (event) => {
+        if (event.target === ui.scopeDialog) ui.scopeDialog.close();
+    });
+    ui.scopeDialogContinue.addEventListener("click", () => {
+        const a = state.pendingAnswer;
+        if (!a) return;
+        location.href = `/answers?${new URLSearchParams({
+            assignment: a.assignment_id, answer: answerKey(a)})}`;
+    });
+
+    // Keep the list inside the window: move it sideways (the triangle keeps pointing at the tag)
+    function placeFlagsTip() {
+        ui.flagsTip.style.setProperty("--shift", "0px");
+        const rect = ui.flagsTip.getBoundingClientRect();
+        const margin = 8;
+        let shift = 0;
+        if (rect.right > window.innerWidth - margin) shift = window.innerWidth - margin - rect.right;
+        if (rect.left + shift < margin) shift = margin - rect.left;
+        ui.flagsTip.style.setProperty("--shift", `${shift}px`);
+    }
+    ui.studentFlags.addEventListener("mouseenter", placeFlagsTip);
+    ui.studentFlags.addEventListener("focusin", placeFlagsTip);
 
     async function toggleFlag() {
         const answer = state.answer;
@@ -682,6 +887,8 @@
     ui.html.addEventListener("change", () => {
         state.htmlMode = ui.html.value;
         saveSetting(HTML_MODE_KEY, state.htmlMode);
+        // leave the dropdown, so the arrow keys go through the snapshots again instead of its options
+        ui.html.blur();
         renderHtmlControls();
         loadAnswer(state.answerIndex, state.n);
     });
@@ -690,6 +897,7 @@
         state.highlight = !state.highlight;
         saveSetting(HIGHLIGHT_KEY, state.highlight ? "on" : "off");
         renderHtmlControls();
+        state.slotsFor = null; // build the panes again, with or without the highlighting
         renderSnapshots();
     });
 
@@ -716,21 +924,66 @@
     function scopeFromUrl() {
         const params = new URLSearchParams(location.search);
         const scope = {};
-        for (const key of ["assignment", "exercise", "question"]) {
+        for (const key of ["assignment", "exercise", "question", "user", "result", "flagged"]) {
             const value = params.get(key);
             if (value) scope[key] = value;
         }
         return scope;
     }
 
-    function renderScope(scope) {
-        ui.title.textContent = scope.assignment.name;
+    // What part of the assignment is shown, as nodes: "Chaining • Question b", "answers by 👤 7",
+    // "flagged answers" (joined with " • "). forSentence: worded to follow "You are viewing only ...".
+    function scopeDescription(scope, forSentence) {
         const parts = [];
-        if (scope.exercise) parts.push(scope.exercise.name);
-        if (scope.question) parts.push(`Question ${scope.question.name}`);
-        ui.scope.textContent = parts.length ? `Only: ${parts.join(" • ")}` : "";
+        const place = [];
+        if (scope.exercise) place.push(scope.exercise.name);
+        if (scope.question) place.push(`Question ${scope.question.name}`);
+        if (place.length) {
+            parts.push(forSentence ? ["the answers to ", bold(place.join(" • "))] : [place.join(" • ")]);
+        }
+        if (scope.student) {
+            const who = element("span", "scope-student");
+            who.append(svgIcon(ICON_PERSON),
+                bold(String(scope.student.user_id ?? `result ${scope.student.result_id}`)));
+            parts.push([forSentence ? "the answers by " : "answers by ", who]);
+        }
+        if (scope.flagged) parts.push(forSentence ? ["the ", bold("flagged answers")] : ["flagged answers"]);
+        const nodes = [];
+        parts.forEach((part, i) => {
+            if (i) nodes.push(forSentence ? " and " : " • ");
+            nodes.push(...part);
+        });
+        return nodes;
+    }
+
+    function bold(text) {
+        return element("b", "", text);
+    }
+
+    function renderScope(scope) {
+        state.scope = scope;
+        ui.title.textContent = scope.assignment.name;
+        const description = scopeDescription(scope, false);
+        ui.scope.replaceChildren(...(description.length ? ["Only: ", ...description] : []));
         ui.course.textContent = courseLabel(scope.course);
-        document.title = `FraudDetection · ${[scope.assignment.name, ...parts].join(" • ")}`;
+        document.title = `FraudDetection · ${[scope.assignment.name, ui.scope.textContent.replace(/^Only: /, "")]
+            .filter(Boolean).join(" • ")}`;
+    }
+
+    // All answers of the assignment, for the list under the flag count: the same list when the whole
+    // assignment is viewed, otherwise fetched once
+    async function loadAllAnswers(scope) {
+        if (!scope.exercise && !scope.question && !scope.user && !scope.result && !scope.flagged) {
+            state.allAnswers = state.answers;
+        } else {
+            try {
+                const data = await getJson(`/api/answers?${new URLSearchParams({assignment: scope.assignment})}`);
+                state.allAnswers = data.answers;
+            } catch (e) {
+                state.allAnswers = [];
+            }
+        }
+        renderStudentFlags();
     }
 
     // Load answer `index` of the scope and show snapshot `n` (default: 1)
@@ -801,13 +1054,23 @@
         state.flags = data.flags || [];
         buildStudentList();
         renderStudentNav();
+        loadAllAnswers(scope);
 
         if (!state.answers.length) {
             showStatus("There are no answers in this selection.");
             return;
         }
-        // The list is sorted by largest edit, so this opens on the largest one
-        await loadAnswer(0, 1);
+        // ?answer=<exercise>/<question>/<response> opens that answer (see openOtherAnswer); otherwise the
+        // list is sorted by largest edit, so this opens on the largest one
+        const wanted = new URLSearchParams(location.search).get("answer");
+        const index = wanted ? Math.max(0, state.answers.findIndex((a) => answerKey(a) === wanted)) : 0;
+        if (wanted) {
+            state.openedViaList = wanted;   // opened from the list under the flag count: no pulse
+            const url = new URL(location.href);
+            url.searchParams.delete("answer");   // so a reload starts at the top of the list again
+            history.replaceState(null, "", url);
+        }
+        await loadAnswer(index, 1);
     }
 
     init();

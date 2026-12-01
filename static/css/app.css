@@ -215,6 +215,23 @@ a { color: var(--navy); }
 .flag-badge.large .flag-icon { width: 15.5px; height: 16.5px; margin-right: 7.5px; }
 .flag-badge.small { height: 23px; padding: 0 8.5px; font-size: 11pt; }
 .flag-badge.small .flag-icon { width: 11.5px; height: 13px; margin-right: 6.5px; }
+.flag-badge.large .student-flag-icon { width: 19px; height: 16.5px; }   /* flagged-student.svg is wider */
+/* "2×" and a round flag: flagged answers of a question or subquestion, and of a student in the flag list */
+.flag-tally { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.flag-tally-count { color: var(--text); font-size: 11pt; font-weight: 700; }
+.flag-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: var(--flag-bg);
+    color: var(--flag);
+}
+.flag-dot svg { width: 9.5px; height: 11px; }
+/* "Question a" .. "Question f": room for the widest letters, so the View answers buttons line up */
+.question-letter { display: inline-block; min-width: calc(var(--letters, 1) * .9em); }
 
 .delete-button { width: 29px; height: 29px; color: var(--label); }
 .delete-button svg { width: 20px; height: 20px; }
@@ -343,7 +360,7 @@ a { color: var(--navy); }
     padding: 2px 0;
 }
 .tree-row .toggle { position: absolute; left: 12px; top: calc(var(--row) / 2 - 9px); }
-.tree-row .flag-badge { margin-left: -4.5px; }
+.tree-row .flag-badge, .tree-row .tree-flags { margin-left: -4.5px; }
 
 .tree-name { font-size: 14pt; line-height: 1.2; }
 .tree li.has-children > .tree-row .tree-name { cursor: pointer; }
@@ -437,7 +454,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .fd-header .dialog-title { margin: 0; }
 
 .fd-scope { flex: none; margin: 17px 0; }   /* as far from "Open all in ANS" as from the title above */
-.fd-scope-name { margin: 0; font-size: 15.5pt; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.fd-scope-name { margin: 0; font-size: 15.5pt; line-height: 1.2; overflow-wrap: anywhere; }
 /* question • subquestion: as large as the student ids */
 .fd-scope-sub { margin: 3px 0 0; font-size: 13.5pt; line-height: 1.2; overflow-wrap: anywhere; }
 
@@ -456,15 +473,26 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 }
 .fd-list, .fd-row, .fd-open-all-row { display: contents; }
 .fd-row > :nth-child(1) { grid-column: 1; }
-.fd-row > :nth-child(2) { grid-column: 2; margin-left: 12px; }
-.fd-row > :nth-child(3) { grid-column: 3; margin-left: 12px; }
-.fd-open-all-row[hidden] { display: none; }
+.fd-row > :nth-child(2) { grid-column: 2; margin-left: 12px; justify-self: center; }
+.fd-row > :nth-child(3) { grid-column: 3; margin-left: 12px; justify-self: center; }
 .fd-list { margin: 0; padding: 0; list-style: none; }
-.fd-open-all-row > * { grid-column: 2 / 4; justify-self: start; margin-left: 12px; }
+/* "Flagged answers" above the View answers buttons, "Open all in ANS" above the Open in ANS buttons */
+.fd-open-all-row > * { justify-self: center; margin-left: 12px; }
+.fd-open-all-row > :nth-child(1) { grid-column: 2; }
+.fd-open-all-row > :nth-child(2) { grid-column: 3; }
+.fd-open-all-row > [hidden] { display: inline-flex; visibility: hidden; }   /* keeps its place */
+.fd-flagged-answers { height: 27px; gap: 0; padding: 0 8.5px 0 10px; background: var(--flag-bg); color: var(--flag);
+                      font-size: 12pt; font-weight: 700; }
+.fd-flagged-answers:hover, .fd-flagged-answers:focus-visible { background: var(--flag-bg-hover); }
+.fd-flagged-answers .chevron { width: 6px; height: 10px; margin-left: 4.5px; }
+.fd-view-button { height: 27px; font-size: 12pt; }
+.fd-view-button .chevron { width: 6px; height: 10px; margin-left: 4.5px; }
+.fd-view-button:disabled { opacity: .5; cursor: default; }
 /* the messages span the whole width but never make the pop-up wider: their text wraps instead */
 .fd-table > .fd-status { grid-column: 1 / -1; contain: inline-size; margin: 0; }
 
-.fd-ans-button { height: 27px; gap: 5px; padding: 0 8.5px; font-size: 12pt; }
+.fd-ans-button { height: 27px; gap: 5px; padding: 0 8.5px; font-size: 12pt; background: var(--pill); }   /* as View answers */
+.fd-ans-button:hover, .fd-ans-button:focus-visible { background: var(--pill-hover); }
 #fd-open-all { font-weight: 700; }
 .fd-ans-button svg { width: 13px; height: 13px; }
 
@@ -483,9 +511,10 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .fd-status.warning svg { flex: none; width: 20px; height: 20px; }
 
 .fd-user { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13.5pt; white-space: nowrap; }
-.fd-user span { overflow: hidden; text-overflow: ellipsis; }
+.fd-user .fd-id { overflow: hidden; text-overflow: ellipsis; }
+.fd-flags { margin-left: 7px; }
+.fd-user .flag-dot svg { width: 9.5px; height: 11px; }
 .fd-user svg { width: 15.5px; height: 15.5px; }
-.fd-count { color: var(--flag); font-size: 11pt; font-weight: 700; white-space: nowrap; }   /* 80% of the student id */
 
 /* ---------- Add assignment pop-up ---------- */
 
@@ -774,6 +803,9 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
     text-overflow: ellipsis;
 }
 .av-scope:empty { display: none; }
+/* "answers by 👤 7" (also in the pop-up when leaving the selection) */
+.scope-student { display: inline-flex; align-items: center; gap: 3px; vertical-align: bottom; }
+.scope-student svg { width: 11px; height: 11px; }
 
 .av-edit-info {
     align-self: end;
@@ -809,11 +841,11 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 .av-students { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; }
 .av-students-label { font-size: 12pt; line-height: 1.2; margin: 0 0 4.5px; }
 .av-students-nav { display: flex; align-items: center; justify-content: flex-end; gap: 4.5px; }
+.av-student-flags { position: relative; display: flex; margin-right: 11.5px; }
 .av-other-flagged {
     display: inline-flex;
     align-items: center;
     height: 23px;
-    margin-right: 11.5px;
     padding: 0 8.5px;
     border-radius: 5.5px;
     background: var(--flag-bg);
@@ -823,6 +855,8 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
     white-space: nowrap;
     position: relative;
 }
+.av-other-flagged.is-none { background: var(--pill); color: var(--grey); }   /* no answer of this student flagged */
+.av-other-flagged:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 /* one red pulse that spreads out from the tag and fades, like the dot of a live stream */
 .av-other-flagged::after {
     content: "";
@@ -833,12 +867,116 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 }
 .av-other-flagged.is-pulsing::after { animation: flag-pulse 1.6s cubic-bezier(.2, .6, .35, 1) 1; }
 @keyframes flag-pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(166, 0, 0, .55); }
+    0%   { box-shadow: 0 0 0 0 rgba(166, 0, 0, .45); }
     100% { box-shadow: 0 0 0 14px rgba(166, 0, 0, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
     .av-other-flagged.is-pulsing::after { animation-duration: 0s; }
 }
+
+/* The list of the student's answers, under the tag while the mouse is on it (or it has focus).
+   The outer element reaches up to the tag (padding), so the mouse can move into the list. */
+.av-flags-tip {
+    --shift: 0px;               /* answers.js moves it sideways to stay inside the window */
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    z-index: 20;
+    width: 500px;
+    max-width: calc(100vw - 16px);
+    padding-top: 14px;
+    transform: translateX(calc(-50% + var(--shift)));
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity .12s ease, visibility 0s linear .12s;
+}
+.av-student-flags:hover .av-flags-tip, .av-student-flags:focus-within .av-flags-tip {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity .12s ease, visibility 0s;
+}
+.ft-box {
+    position: relative;
+    padding: 10px 6px 6px;
+    border-radius: 5.5px;       /* as the tag */
+    background: var(--card);
+    /* a filter instead of box-shadow, so the triangle gets the outline and shadow too */
+    filter: drop-shadow(0 0 .6px rgba(0, 0, 0, .55)) drop-shadow(0 3px 7px rgba(0, 0, 0, .18));
+    color: var(--text);
+    font-size: 11pt;
+    line-height: 1.2;
+    white-space: normal;
+}
+/* the triangle on top, pointing at the tag */
+.ft-box::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: calc(50% - var(--shift));
+    margin-left: -8px;
+    border: 8px solid transparent;
+    border-top: 0;
+    border-bottom-color: var(--card);
+}
+.ft-title { padding: 0 6px; font-size: 12pt; font-weight: 700; }
+/* the student: person icon and id on a light grey background */
+.ft-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 3.5px;
+    padding: 1px 6px;
+    border-radius: 4.5px;
+    background: var(--pill);
+    vertical-align: bottom;
+}
+.ft-user b { font-weight: inherit; }   /* as bold as the rest of the title */
+.ft-user svg { width: 12px; height: 12px; }
+.ft-columns, .ft-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 34px 124px;
+    align-items: center;
+    column-gap: 9px;
+}
+.ft-columns {
+    padding: 11px 6px 3px;
+    color: var(--label);
+    font-size: 9pt;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.ft-columns span:nth-child(2) { text-align: center; }
+.ft-list { max-height: min(55vh, 420px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.ft-row {
+    width: 100%;
+    min-height: 30px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 5.5px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.ft-row:hover { background: #f4f4f4; }
+.ft-row.is-current { background: #ececec; cursor: default; }
+.ft-row:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; }
+/* the exercise name gets shorter (…) so the question always fits */
+.ft-where { display: flex; min-width: 0; white-space: nowrap; }
+.ft-exercise { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ft-question { flex: none; }
+.ft-flag-cell { display: flex; justify-content: center; }
+.ft-flag-cell .sl-flag { margin: 0; }
+.ft-flag-cell .sl-flag svg { width: 9px; height: 11px; }
+.ft-row .sl-bar { height: 20px; padding: 0 6px; border-radius: 5.5px; font-size: 10pt; }
+.ft-status { padding: 6px; color: var(--grey); }
+
+/* the pop-up when opening an answer outside the current selection */
+.scope-dialog p { margin: 0; line-height: 1.35; }
+.pill-orange { background: var(--orange); color: var(--navy); }
+.pill-orange:hover, .pill-orange:focus-visible { background: var(--orange-hover); }
+.pill-plain { background: transparent; }
+.pill-plain:hover, .pill-plain:focus-visible { background: var(--pill); }
 
 .nav-chevron {
     display: inline-flex;
@@ -995,16 +1133,40 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 .highlight-toggle:disabled .slash-gap, .highlight-toggle:disabled .slash { display: inline; }
 .highlight-toggle:disabled.is-on { --toggle-bg: var(--pill-dark); color: #333333; }
 
+/* The snapshots side by side. They span the whole width of the window, so the slots of the snapshots before and after
+   the two in the middle peek in at the edges (in the side margin of .av-body, minus the gap).
+   Slot k (snapshot k) sits at --k steps from the left margin; the track moves --n - 1 steps to the left,
+   so snapshot n-1 is on the left and n on the right. Percentages are of the track's width (= the window). */
 .av-panes {
+    --pad: 48px;                /* the side padding of .av-body */
+    --gap: 18.5px;
+    --slot-width: calc((100% - 2 * var(--pad) - var(--gap)) / 2);
+    --step: calc(var(--slot-width) + var(--gap));
+    position: relative;
     flex: 1;
     min-height: 0;
-    margin-top: -11px;          /* the times above the panes are level with the bottom of the arrow */
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 18.5px;
+    margin: -11px calc(-1 * var(--pad)) 0;   /* the times above the panes are level with the bottom of the arrow */
+    overflow: hidden;
 }
 
-.av-pane-wrap { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.av-track {
+    position: absolute;
+    inset: 0;
+    transform: translateX(calc((1 - var(--n)) * var(--step)));
+}
+
+.av-slot {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--pad) + var(--k) * var(--step));
+    width: var(--slot-width);
+    display: flex;
+    flex-direction: column;
+}
+/* the snapshots peeking in at the sides: a click goes there */
+.av-slot.is-peek { cursor: pointer; }
+.av-slot.is-peek .av-pane { pointer-events: none; }
 
 .av-time {
     flex: none;
@@ -1372,6 +1534,7 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 
 @media (max-width: 956px) {
     .av-body { padding: 0 15.5px; }
+    .av-panes { --pad: 15.5px; }    /* too little room for the snapshots at the sides to peek in */
     .av-top { padding: 0 15.5px; }
     .av-heading { margin-left: -6.5px; }
     .av-question { margin-left: 0; }
@@ -1389,7 +1552,11 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
     .av-students { justify-self: start; align-items: flex-start; }
     .av-toolbar { grid-template-columns: 1fr; row-gap: 4.5px; padding: 6.5px 0; justify-items: center; }
     .av-question, .av-options { justify-self: start; }
-    .av-panes { grid-template-columns: 1fr; }
+    /* the two snapshots above each other, without the ones peeking in */
+    .av-panes { margin: 0; overflow: visible; }
+    .av-track { position: static; transform: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18.5px; }
+    .av-slot { position: static; width: auto; }
+    .av-slot.is-peek { display: none; }
     .av-pane { min-height: 168.5px; }
     .av-snapshot-nav { flex-wrap: wrap; justify-content: center; gap: 7.5px; }
 }

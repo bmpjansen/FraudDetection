@@ -8,9 +8,11 @@ independent of each other. The old endpoints in routes.py keep working for the c
         Assignment tree grouped by course, newest first (without assignments that are being fetched),
         plus the retrievals (see GET /api/retrievals).
 
-    GET /api/answers?assignment=<id>[&exercise=<id>[&question=<id>]]
+    GET /api/answers?assignment=<id>[&exercise=<id>[&question=<id>]][&user=<id>|&result=<id>][&flagged=1]
         All answers in that scope (one per student per question), sorted by largest edit,
         plus all flags of the assignment (also those outside the scope).
+        user (Ans user id) or result (Ans result id, for students without a user id): only that
+        student's answers; flagged=1: only the flagged answers.
 
     GET /api/answers/<assignment>/<exercise>/<question>/<response>?html=Strip|Keep|Show
         One answer with all its snapshots.
@@ -91,8 +93,11 @@ def answers():
         assignment_id = _optional_int("assignment")
         exercise_id = _optional_int("exercise")
         question_id = _optional_int("question")
+        user_id = _optional_int("user")
+        result_id = _optional_int("result")
     except ValueError as e:
         return _error(str(e), 400)
+    flagged_only = request.args.get("flagged") in ("1", "true")
 
     if assignment_id is None:
         return _error("'assignment' is required", 400)
@@ -100,10 +105,10 @@ def answers():
         return _error("'question' requires 'exercise'", 400)
 
     try:
-        scope = store.get_scope_info(assignment_id, exercise_id, question_id)
+        scope = store.get_scope_info(assignment_id, exercise_id, question_id, user_id, result_id, flagged_only)
         return jsonify({
             "scope": scope,
-            "answers": store.get_answers(assignment_id, exercise_id, question_id),
+            "answers": store.get_answers(assignment_id, exercise_id, question_id, user_id, result_id, flagged_only),
             "flags": flags.get_flags(assignment_id),
         }), 200
     except KeyError as e:

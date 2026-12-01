@@ -19,10 +19,10 @@
     const flagsScopeName = document.getElementById("fd-scope-name");
     const flagsScopeSub = document.getElementById("fd-scope-sub");
     const flagsOpenAll = document.getElementById("fd-open-all");
-    const flagsOpenAllRow = flagsOpenAll.parentElement;
+    const flagsFlaggedAnswers = document.getElementById("fd-flagged-answers");
     const flagsStatus = document.getElementById("fd-status");
     const flagsList = document.getElementById("fd-list");
-    const flagsCount = document.getElementById("fd-count");   // " (n)" after "Flagged students"
+    const flagsTitle = document.getElementById("flags-dialog-title");
 
     let pendingDelete = null; // assignment waiting for confirmation
     let flagsRequest = 0;     // number of the latest flag overview request (older answers are ignored)
@@ -66,6 +66,8 @@
     // Icons of the mockups (Material Symbols, rounded), filled with the text colour
     const FLAG_ICON = '<svg class="icon flag-icon" viewBox="0 0 17.12 19.40" aria-hidden="true"><path d="m 2.28,11.41 l 0,6.84 q 0,0.49 -0.33,0.81 q -0.33,0.31 -0.81,0.33 q -0.47,0 -0.81,-0.33 q -0.33,-0.31 -0.33,-0.81 l 0,-17.11 q 0,-0.49 0.33,-0.81 q 0.33,-0.31 0.81,-0.33 l 8.19,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 l 0.28,1.36 l 5.24,0 q 0.49,0 0.81,0.33 q 0.31,0.33 0.33,0.81 l 0,9.12 q 0,0.47 -0.33,0.81 q -0.33,0.33 -0.81,0.33 l -5.90,0 q -0.39,0 -0.71,-0.25 q -0.31,-0.25 -0.39,-0.66 l -0.28,-1.36 z m 8.73,0 l 3.82,0 l 0,-6.84 l -5.04,0 q -0.39,0 -0.71,-0.26 q -0.31,-0.26 -0.39,-0.65 l -0.28,-1.36 l -6.10,0 l 0,6.84 l 7.33,0 q 0.39,0 0.71,0.25 q 0.31,0.25 0.38,0.66 z m -2.45,-4.56 z"/></svg>';
     const CHEVRON_ICON = '<svg class="icon chevron" viewBox="0 0 8.78 14.91" aria-hidden="true"><path d="m 5.59,7.45 l -5.21,5.21 q -0.36,0.37 -0.36,0.93 q 0,0.56 0.36,0.93 q 0.36,0.37 0.93,0.36 q 0.57,-0.01 0.93,-0.36 l 6.15,-6.15 q 0.20,-0.20 0.28,-0.44 q 0.08,-0.24 0.09,-0.49 q 0.01,-0.25 -0.08,-0.50 q -0.09,-0.25 -0.29,-0.42 l -6.15,-6.15 q -0.37,-0.36 -0.93,-0.36 q -0.56,0 -0.93,0.36 q -0.37,0.37 -0.37,0.93 q 0,0.56 0.37,0.93 z"/></svg>';
+    // a person with a flag (flagged-student.svg): the number of flagged students of an assignment
+    const FLAGGED_STUDENT_ICON = '<svg class="icon flag-icon student-flag-icon" viewBox="124.87299 297.21479 7.7313515 6.7394881" aria-hidden="true"><path d="M 127.96014 297.21479 C 127.53819 297.21737 127.17543 297.36905 126.87183 297.67006 C 126.56825 297.97108 126.41657 298.33385 126.41657 298.75837 C 126.41657 299.18289 126.56825 299.54721 126.87183 299.8508 C 127.16514 300.14916 127.52791 300.29979 127.96014 300.30246 C 128.39238 300.30502 128.75671 300.15284 129.05258 299.84667 C 129.34893 299.54051 129.49957 299.17774 129.50423 298.75837 C 129.50938 298.339 129.35874 297.97623 129.05258 297.67006 C 128.74641 297.3638 128.38209 297.21212 127.96014 297.21479 z M 127.96014 297.98684 C 128.17111 297.98684 128.3525 298.06242 128.50429 298.21421 C 128.6561 298.36602 128.73219 298.54741 128.73219 298.75837 C 128.73219 298.96934 128.6561 299.15072 128.50429 299.30252 C 128.3525 299.45431 128.17111 299.53041 127.96014 299.53041 C 127.74917 299.53041 127.56777 299.45431 127.41599 299.30252 C 127.26418 299.15072 127.18861 298.96934 127.18861 298.75837 C 127.18861 298.54741 127.26418 298.36602 127.41599 298.21421 C 127.56777 298.06242 127.74917 297.98684 127.96014 297.98684 z M 127.96014 300.68796 C 127.53563 300.69054 127.11761 300.74109 126.70595 300.83886 C 126.2943 300.93662 125.8893 301.0857 125.49052 301.28638 C 125.30528 301.38414 125.15621 301.52436 125.04301 301.70702 C 124.9298 301.88969 124.87299 302.09036 124.87299 302.30905 L 124.87299 302.61756 C 124.87299 302.82853 124.94908 303.00992 125.10088 303.16171 C 125.25268 303.31351 125.43406 303.38961 125.64504 303.38961 L 128.88256 303.38961 A 2.237416 2.237416 0 0 1 128.32032 302.61756 L 125.64504 302.61756 L 125.64504 302.30905 C 125.64504 302.23955 125.6633 302.17543 125.6993 302.1163 C 125.73527 302.05973 125.78119 302.01437 125.83779 301.98091 C 126.19027 301.81109 126.54157 301.68131 126.89147 301.59127 C 127.24138 301.50109 127.59789 301.45734 127.96066 301.46001 C 128.02244 301.46046 128.08365 301.46234 128.14514 301.46518 A 2.237416 2.237416 0 0 1 128.37407 300.70243 C 128.23684 300.69204 128.09874 300.68709 127.96014 300.68796 z "/><path d="m 129.58147,302.02795 v 1.08927 q 0,0.078 -0.0526,0.12888 -0.0526,0.0508 -0.12889,0.0526 -0.0762,0 -0.12889,-0.0526 -0.0526,-0.0508 -0.0526,-0.12888 v -2.72315 q 0,-0.078 0.0526,-0.1289 0.0526,-0.0508 0.12889,-0.0526 h 1.30348 q 0.0635,0 0.11437,0.0399 0.0509,0.0399 0.0618,0.10529 l 0.0453,0.21786 h 0.8351 q 0.0781,0 0.1289,0.0526 0.0509,0.0526 0.0526,0.1289 v 1.45234 q 0,0.0763 -0.0526,0.1289 -0.0526,0.0526 -0.1289,0.0526 h -0.93857 q -0.0635,0 -0.11438,-0.0399 -0.0509,-0.0399 -0.0635,-0.10529 l -0.0453,-0.21785 z m 1.38881,0 h 0.60816 v -1.08925 h -0.80242 q -0.0635,0 -0.11437,-0.0418 -0.0509,-0.0418 -0.0635,-0.10347 l -0.0453,-0.21786 h -0.97125 v 1.08926 h 1.16732 q 0.0635,0 0.11437,0.0399 0.0509,0.0399 0.0618,0.1053 z m -0.39032,-0.72617 z" stroke="currentColor" stroke-width="0.181801"/></svg>';
     const PERSON_ICON = '<svg class="icon" viewBox="0 0 16.00 16.00" aria-hidden="true"><path d="m 5.17,6.83 q -1.17,-1.17 -1.17,-2.82 q 0,-1.65 1.17,-2.82 q 1.18,-1.17 2.82,-1.18 q 1.64,0 2.82,1.18 q 1.18,1.19 1.16,2.82 q -0.01,1.62 -1.16,2.82 q -1.14,1.19 -2.82,1.17 q -1.68,0 -2.82,-1.17 z m -5.17,7.17 l 0,-0.80 q 0,-0.85 0.44,-1.56 q 0.44,-0.70 1.16,-1.09 q 1.54,-0.78 3.14,-1.15 q 1.60,-0.38 3.25,-0.39 q 1.64,0 3.25,0.39 q 1.59,0.39 3.14,1.15 q 0.72,0.38 1.16,1.09 q 0.44,0.70 0.44,1.56 l 0,0.80 q 0,0.81 -0.59,1.40 q -0.58,0.59 -1.40,0.59 l -12.00,0 q -0.82,0 -1.40,-0.59 q -0.59,-0.58 -0.59,-1.40 z m 2.00,0 l 12.00,0 l 0,-0.80 q 0,-0.27 -0.13,-0.49 q -0.13,-0.22 -0.35,-0.35 q -1.35,-0.67 -2.72,-1.00 q -1.37,-0.32 -2.77,-0.34 q -1.40,0 -2.77,0.34 q -1.35,0.34 -2.72,1.00 q -0.21,0.13 -0.35,0.35 q -0.13,0.22 -0.13,0.49 z m 7.40,-8.59 q 0.59,-0.58 0.59,-1.40 q 0,-0.82 -0.59,-1.41 q -0.58,-0.58 -1.40,-0.58 q -0.82,0 -1.40,0.58 q -0.59,0.58 -0.59,1.41 q 0,0.81 0.59,1.40 q 0.58,0.58 1.40,0.58 q 0.82,0 1.40,-0.58 z m -1.40,-1.40 z m 0,10.00 z"/></svg>';
     const EXTERNAL_ICON = '<svg class="icon" viewBox="0 0 15.70 15.70" aria-hidden="true"><path d="m 1.74,15.70 q -0.72,0 -1.22,-0.51 q -0.50,-0.51 -0.51,-1.22 l 0,-12.21 q 0,-0.72 0.51,-1.22 q 0.51,-0.50 1.22,-0.51 l 5.23,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 l -5.23,0 l 0,12.21 l 12.21,0 l 0,-5.23 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,5.23 q 0,0.71 -0.51,1.22 q -0.51,0.51 -1.22,0.51 z m 12.21,-12.73 l -7.50,7.50 q -0.24,0.24 -0.61,0.24 q -0.36,0 -0.61,-0.24 q -0.24,-0.24 -0.23,-0.61 q 0,-0.36 0.24,-0.61 l 7.49,-7.50 l -2.26,0 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 l 4.36,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,4.36 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 z"/></svg>';
     const BIN_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,21q-0.82,0-1.41-0.59T5,19V6Q4.58,6 4.29,5.71Q4,5.43 4,5T4.29,4.29T5,4H9Q9,3.57 9.29,3.29Q9.58,3 10,3h4q0.43,0 0.71,0.29T15,4h4q0.43,0 0.71,0.29T20,5T19.71,5.71T19,6V19q0,0.82-0.59,1.41T17,21H7ZM17,6H7V19H17V6ZM10.71,16.71Q11,16.43 11,16V9q0-0.43-0.29-0.71T10,8Q9.58,8 9.29,8.29T9,9v7q0,0.43 0.29,0.71Q9.58,17 10,17t0.71-0.29Zm4,0Q15,16.43 15,16V9q0-0.43-0.29-0.71T14,8T13.29,8.29T13,9v7q0,0.43 0.29,0.71T14,17t0.71-0.29ZM7,6V19V6Z"/></svg>';
@@ -89,16 +91,39 @@
         return link;
     }
 
-    // Number of flagged answers in a scope; a click shows the flagged students. Nothing when there are none.
+    // Number of flagged students of an assignment; a click shows them. Nothing when there are none.
     function flagBadge(count, size, scope) {
         if (!count) return null;
         const badge = el("button", "flag-badge " + size);
         badge.type = "button";
-        badge.title = count + (count === 1 ? " flagged answer" : " flagged answers") + ": show the flagged students";
+        badge.title = count + (count === 1 ? " flagged student" : " flagged students") + ": show them";
         badge.setAttribute("aria-label", badge.title + " of " + scope.label);
-        badge.append(svg(FLAG_ICON), document.createTextNode(String(count)));
+        badge.append(svg(FLAGGED_STUDENT_ICON), document.createTextNode(String(count)));
         badge.addEventListener("click", function () { showFlags(scope, count); });
         return badge;
+    }
+
+    // "2×" and a round flag after a question or subquestion (as in the flag list): its number of
+    // flagged answers. Nothing when none.
+    function flagCount(count) {
+        if (!count) return null;
+        const text = el("span", "flag-tally tree-flags");
+        text.title = count + (count === 1 ? " flagged answer" : " flagged answers") + " here";
+        text.append(el("span", "flag-tally-count", count + "×"), flagDot());
+        return text;
+    }
+
+    function flagDot() {
+        const dot = el("span", "flag-dot");
+        dot.append(svg(FLAG_ICON));
+        return dot;
+    }
+
+    // "2 flagged students (3 flags in total)"
+    function flagTotals(students, flags) {
+        const nodes = [el("b", "", students + (students === 1 ? " flagged student" : " flagged students"))];
+        if (flags != null) nodes.push(" (" + flags + (flags === 1 ? " flag" : " flags") + " in total)");
+        return nodes;
     }
 
     function toggleButton(key, label, small, onChange) {
@@ -156,14 +181,16 @@
         const item = el("li");
         const row = el("div", "tree-row");
         const label = questionLabel(question.name);
-        row.append(el("span", "tree-name", label),
+        const name = el("span", "tree-name", label);
+        // "Question a" .. "Question f": the letters get the same width, so the View answers buttons line up
+        if (exercise.questionLetters) {
+            name.replaceChildren("Question ", el("span", "question-letter", question.name));
+            name.style.setProperty("--letters", exercise.questionLetters);
+        }
+        row.append(name,
             viewAnswersLink(answersUrl(assignment.id, exercise.id, question.id), "small", label));
-        const badge = flagBadge(question.n_flags, "small", {
-            assignment: assignment.id, exercise: exercise.id, question: question.id,
-            label: assignment.name + " • " + exercise.name + " • " + label,
-            title: assignment.name, subtitle: exercise.name + " • " + label,
-        });
-        if (badge) row.append(badge);
+        const flags = flagCount(question.n_flags);
+        if (flags) row.append(flags);
         item.append(row);
         return item;
     }
@@ -174,6 +201,10 @@
         const key = "e:" + assignment.id + "/" + exercise.id;
         // An exercise with a single question has nothing to expand: its "View answers" covers it.
         const hasChildren = exercise.questions.length > 1;
+        // when all its questions are called "Question <letter(s)>": the longest number of letters
+        const lettered = exercise.questions.every(function (q) { return questionLabel(q.name) === "Question " + q.name; });
+        exercise.questionLetters = lettered
+            ? Math.max.apply(null, exercise.questions.map(function (q) { return q.name.length; })) : 0;
 
         const label = el("span", "tree-label");
         let children = null;
@@ -191,12 +222,8 @@
 
         row.append(label,
             viewAnswersLink(answersUrl(assignment.id, exercise.id), "small", exercise.name));
-        const badge = flagBadge(exercise.n_flags, "small", {
-            assignment: assignment.id, exercise: exercise.id,
-            label: assignment.name + " • " + exercise.name,
-            title: assignment.name, subtitle: exercise.name,
-        });
-        if (badge) row.append(badge);
+        const flags = flagCount(exercise.n_flags);
+        if (flags) row.append(flags);
 
         item.append(row);
         if (children) item.append(children);
@@ -232,7 +259,7 @@
 
         // left to right: delete, flags, view answers
         actions.append(bin);
-        const badge = flagBadge(assignment.n_flags, "large", {assignment: assignment.id, label: assignment.name});
+        const badge = flagBadge(assignment.n_flagged_students, "large", {assignment: assignment.id, label: assignment.name});
         if (badge) actions.append(badge);
         actions.append(viewAnswersLink(answersUrl(assignment.id), "large", assignment.name));
 
@@ -398,11 +425,37 @@
         flagsStatus.classList.toggle("warning", kind === "warning");
     }
 
+    // The answers of one student, or all flagged answers, of the assignment in the pop-up
+    function studentAnswersUrl(student) {
+        const params = new URLSearchParams({assignment: flagsShown ? flagsShown.assignment : ""});
+        if (student.user_id != null) params.set("user", student.user_id);
+        else params.set("result", student.result_id);
+        return "/answers?" + params.toString();
+    }
+
+    // student id, "2 ×" and a flag | View answers | Open in ANS
     function renderFlaggedStudent(student) {
         const item = el("li", "fd-row");
 
         const who = el("span", "fd-user");
-        who.append(svg(PERSON_ICON), el("span", "", student.user_id != null ? String(student.user_id) : "Unknown student"));
+        who.append(svg(PERSON_ICON), el("span", "fd-id", student.user_id != null ? String(student.user_id) : "Unknown student"));
+        const flags = el("span", "flag-tally fd-flags");
+        flags.title = student.n_flags + (student.n_flags === 1 ? " flagged answer" : " flagged answers");
+        flags.append(el("span", "flag-tally-count", student.n_flags + "×"), flagDot());
+        who.append(flags);
+
+        let view;
+        if (student.user_id != null || student.result_id != null) {
+            view = el("a", "pill-button small view-button fd-view-button", "View answers");
+            view.href = studentAnswersUrl(student);
+            view.title = "View only the answers by this student";
+        } else {
+            view = el("button", "pill-button small view-button fd-view-button", "View answers");
+            view.type = "button";
+            view.disabled = true;
+            view.title = "It is not known which student this is";
+        }
+        view.append(svg(CHEVRON_ICON));
 
         let open;
         if (student.result_id != null) {
@@ -419,25 +472,22 @@
         }
         open.append(svg(EXTERNAL_ICON));
 
-        const count = el("span", "fd-count");
-        count.title = student.n_flags + (student.n_flags === 1 ? " flagged answer" : " flagged answers") + " here";
-        count.textContent = student.n_flags + (student.n_flags === 1 ? " flag" : " flags");
-
-        item.append(who, open, count);
+        item.append(who, view, open);
         return item;
     }
 
     async function showFlags(scope, expected) {
         const request = ++flagsRequest;
         flagsShown = null;
-        // the assignment in bold; a question (and subquestion) on the line below
-        flagsScopeName.textContent = scope.title || scope.label;
+        // the assignment as the title; below it the numbers of flagged students and flags
+        flagsTitle.textContent = scope.title || scope.label;
+        flagsScopeName.replaceChildren(...flagTotals(expected, null));
         flagsScopeSub.textContent = scope.subtitle || "";
         flagsScopeSub.hidden = !scope.subtitle;
-        flagsCount.textContent = "";
         flagsList.replaceChildren();
         flagsOpenAll.disabled = true;
-        flagsOpenAllRow.hidden = expected <= 1;
+        flagsOpenAll.hidden = expected <= 1;
+        flagsFlaggedAnswers.href = "/answers?" + new URLSearchParams({assignment: scope.assignment, flagged: 1});
         showFlagsStatus("Loading flagged students…");
         if (!flagsDialog.open) flagsDialog.showModal();
 
@@ -452,12 +502,12 @@
             if (request !== flagsRequest) return; // another badge was clicked meanwhile
 
             const students = data.students || [];
-            flagsShown = {students: students, expected: expected, actual: data.n_flags};
-            flagsCount.textContent = " (" + students.length + ")";
+            flagsShown = {students: students, expected: expected, actual: students.length, assignment: scope.assignment};
+            flagsScopeName.replaceChildren(...flagTotals(students.length, data.n_flags));
             flagsList.replaceChildren(...students.map(renderFlaggedStudent));
             flagsOpenAll.disabled = !students.some(function (s) { return s.result_id != null; });
-            // with a single flagged student (e.g. one flag), its own "Open in ANS" is enough
-            flagsOpenAllRow.hidden = students.length <= 1;
+            // with a single flagged student, its own "Open in ANS" is enough
+            flagsOpenAll.hidden = students.length <= 1;
             showFlagsStatus(students.length ? null : "Nothing is flagged here anymore.");
         } catch (e) {
             if (request !== flagsRequest) return;

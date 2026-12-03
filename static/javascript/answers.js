@@ -33,6 +33,9 @@
         studentDialog: $("student-dialog"),
         studentDialogClose: $("student-dialog-close"),
         studentList: $("student-list"),
+        help: $("av-help"),
+        helpDialog: $("help-dialog"),
+        helpDialogClose: $("help-dialog-close"),
         question: $("av-question"),
         gap: $("av-gap"),
         html: $("av-html"),
@@ -876,6 +879,20 @@
         row.focus({preventScroll: true});
         row.scrollIntoView({block: "nearest"});
     });
+
+    // ---------------------------------------------------------------- help pop-up
+
+    function openHelp() {
+        ui.helpDialog.showModal();
+        ui.helpDialogClose.focus();
+    }
+    ui.help.addEventListener("click", openHelp);
+    ui.helpDialogClose.addEventListener("click", () => ui.helpDialog.close());
+    // a click on the dark area around the pop-up closes it
+    ui.helpDialog.addEventListener("click", (event) => {
+        if (event.target === ui.helpDialog) ui.helpDialog.close();
+    });
+    shortcuts.register("?", "Help for the HTML and highlighting options", openHelp);
 
     ui.toAns.addEventListener("click", (event) => {
         if (!state.answer || !state.answer.result_id) {

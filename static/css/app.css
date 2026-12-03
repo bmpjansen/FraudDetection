@@ -1147,6 +1147,11 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 .highlight-toggle:disabled .slash-gap, .highlight-toggle:disabled .slash { display: inline; }
 .highlight-toggle:disabled.is-on { --toggle-bg: var(--pill-dark); color: #333333; }
 
+/* the ? left of the HTML option: opens the help pop-up (see .help-dialog) */
+.av-help-button { width: 23px; height: 23px; color: var(--grey); border-radius: 50%; }
+.av-help-button svg { width: 17px; height: 17px; }
+.av-help-button:hover, .av-help-button:focus-visible { color: var(--navy); }
+
 /* The snapshots side by side. They span the whole width of the window, so the slots of the snapshots before and after
    the two in the middle peek in at the edges (in the side margin of .av-body, minus the gap).
    Slot k (snapshot k) sits at --k steps from the left margin; the track moves --n - 1 steps to the left,
@@ -1463,6 +1468,47 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 
 .sl-header { flex: none; display: flex; align-items: center; gap: 7px; }
 .sl-header .dialog-title { margin: 0; }
+
+/* ---------- Help pop-up (answer view) ---------- */
+/* scaled down like the student list; the text scrolls when the window is low */
+
+.help-dialog {
+    width: calc(100% - 24px);
+    max-width: 582px;
+    max-height: calc(100vh - 61px);
+    padding: 20px 20px 4px;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 11px;
+    box-shadow: 0 7.5px 30.5px rgba(0, 0, 0, .3);
+    font-size: 11pt;
+}
+.help-dialog[open] { display: flex; }
+.help-dialog .dialog-title { font-size: 16.5pt; }
+.help-dialog .dialog-close { width: 26px; height: 26px; margin-left: -4.5px; border-radius: 6.5px; }
+.help-dialog .dialog-close svg { width: 19px; height: 19px; }
+
+.help-body { flex: 1; min-height: 0; overflow-y: auto; margin-top: 4px; padding-bottom: 12px; line-height: 1.4; }
+.help-body h3 { margin: 14px 0 4px; font-size: 13pt; font-weight: 700; }
+.help-body p { margin: 0 0 7px; }
+.help-body ul { margin: 0 0 7px; padding-left: 20px; }
+.help-body li + li { margin-top: 3px; }
+
+/* the highlighting button as it looks when turned on, inside the text */
+.help-toggle-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 21px;
+    height: 21px;
+    margin: -3px 1px;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--purple-bg);
+    color: var(--purple);
+}
+.help-toggle-icon svg { width: 12px; height: 12px; }
 
 .sl-columns, .sl-row {
     display: grid;
@@ -1985,5 +2031,6 @@ body:not(.answer-page) .dialog .split-button .split-toggle { width: 29px; paddin
 [data-theme="dark"] .sl-row:hover { background: #2a2a30; }
 [data-theme="dark"] .sl-row.is-current { background: #303037; }
 [data-theme="dark"] .student-dialog { box-shadow: 0 7.5px 30.5px rgba(0, 0, 0, .7), 0 0 0 1px var(--border); }
+[data-theme="dark"] .help-dialog { box-shadow: 0 7.5px 30.5px rgba(0, 0, 0, .7), 0 0 0 1px var(--border); }
 [data-theme="dark"] .add-input:focus { box-shadow: 0 0 0 2.5px var(--focus-ring); }
 [data-theme="dark"] .ft-box { filter: drop-shadow(0 0 .6px rgba(255, 255, 255, .35)) drop-shadow(0 3px 7px rgba(0, 0, 0, .5)); }

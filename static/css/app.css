@@ -31,6 +31,7 @@
     --orange: #ff9f72;
     --orange-hover: #ff8e5a;
     --navy: #14014d;
+    --on-accent: #14014d;      /* text and icons on the orange header and buttons (also in dark mode) */
     --text: #000000;
     --label: #404040;          /* course titles, column headers, field labels */
     --grey: #808080;           /* secondary text, borders, lines */
@@ -101,7 +102,7 @@ a { color: var(--navy); }
     display: flex;
     align-items: center;
     gap: 8.5px;
-    color: var(--navy);
+    color: var(--on-accent);
     text-decoration: none;
 }
 
@@ -131,9 +132,10 @@ a { color: var(--navy); }
     right: 32px;
     width: 38px;
     height: 38px;
-    color: var(--navy);         /* as the logo */
+    color: var(--on-accent);         /* as the logo */
 }
 .settings-button svg { width: 26px; height: 27px; }
+.settings-button:hover, .settings-button:focus-visible { background: var(--header-hover); }
 .settings-button:disabled { cursor: default; }
 
 /* ---------- Page ---------- */
@@ -216,7 +218,7 @@ a { color: var(--navy); }
 .flag-badge.small { height: 23px; padding: 0 8.5px; font-size: 11pt; }
 .flag-badge.small .flag-icon { width: 11.5px; height: 13px; margin-right: 6.5px; }
 .flag-badge.large .student-flag-icon { width: 19px; height: 16.5px; }   /* flagged-student.svg is wider */
-/* "2×" and a round flag: flagged answers of a question or subquestion, and of a student in the flag list */
+/* a round flag and "×2": flagged answers of a question or subquestion, and of a student in the flag list */
 .flag-tally { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .flag-tally-count { color: var(--text); font-size: 11pt; font-weight: 700; }
 .flag-dot {
@@ -229,7 +231,9 @@ a { color: var(--navy); }
     background: var(--flag-bg);
     color: var(--flag);
 }
-.flag-dot svg { width: 9.5px; height: 11px; }
+/* The flag's pole is at its left, so a flag centred by its box looks too far left: it is moved a little to
+   the right, the same in every round flag (also .sl-flag in the answer view) */
+.flag-dot svg { width: 50%; height: auto; transform: translateX(5%); }
 /* "Question a" .. "Question f": room for the widest letters, so the View answers buttons line up */
 .question-letter { display: inline-block; min-width: calc(var(--letters, 1) * .9em); }
 
@@ -360,7 +364,8 @@ a { color: var(--navy); }
     padding: 2px 0;
 }
 .tree-row .toggle { position: absolute; left: 12px; top: calc(var(--row) / 2 - 9px); }
-.tree-row .flag-badge, .tree-row .tree-flags { margin-left: -4.5px; }
+.tree-row .flag-badge { margin-left: -4.5px; }
+.tree-row .tree-flags { margin-left: 0; }   /* as far from View answers as View answers is from the name */
 
 .tree-name { font-size: 14pt; line-height: 1.2; }
 .tree li.has-children > .tree-row .tree-name { cursor: pointer; }
@@ -393,7 +398,7 @@ a { color: var(--navy); }
     border: 0;
     border-radius: 11px;
     background: var(--orange);
-    color: var(--navy);
+    color: var(--on-accent);
     font: inherit;
     font-size: 18.5pt;
     line-height: 1;
@@ -406,6 +411,7 @@ a { color: var(--navy); }
 /* ---------- Dialogs ---------- */
 
 .dialog {
+    background: var(--card);
     max-width: 408px;
     width: calc(100% - 27px);
     padding: 20.5px 23px;
@@ -439,15 +445,14 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 /* ---------- Flag overview pop-up ---------- */
 
 .flags-dialog {
-    width: fit-content;         /* as wide as the content needs, at most a third of the window */
-    max-width: min(33.33vw, calc(100vw - 27px));
+    width: fit-content;         /* as wide as the content needs, so the student ids are never cut off */
+    max-width: calc(100vw - 27px);
     max-height: calc(100vh - 68px);
     padding: 21px 20.5px 15.5px;
     display: none;
     flex-direction: column;
     overflow: hidden;
 }
-@media (max-width: 1100px) { .flags-dialog { max-width: min(400px, calc(100vw - 27px)); } }   /* a third gets too narrow */
 .flags-dialog[open] { display: flex; }
 
 .fd-header { flex: none; display: flex; align-items: center; gap: 7.5px; }
@@ -466,7 +471,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
     display: grid;
     /* the last, empty column takes the rest of the width, so the messages (which span all columns) are
        as wide as the pop-up; the spacing between columns is a margin, so that column adds no gap */
-    grid-template-columns: minmax(0, max-content) max-content max-content minmax(0, 1fr);
+    grid-template-columns: max-content max-content max-content minmax(0, 1fr);
     row-gap: 9.5px;
     align-content: start;
     align-items: center;
@@ -513,8 +518,8 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .fd-user { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13.5pt; white-space: nowrap; }
 .fd-user .fd-id { overflow: hidden; text-overflow: ellipsis; }
 .fd-flags { margin-left: 7px; }
-.fd-user .flag-dot svg { width: 9.5px; height: 11px; }
 .fd-user svg { width: 15.5px; height: 15.5px; }
+.fd-user .flag-dot svg { width: 50%; height: auto; }
 
 /* ---------- Add assignment pop-up ---------- */
 
@@ -524,7 +529,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
     border: 0;
     border-radius: 7px;
     background: var(--orange);
-    color: var(--navy);
+    color: var(--on-accent);
     font: inherit;
     font-size: 12pt;
     line-height: 1;
@@ -735,11 +740,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 
 .answer-page {
     --pane-font: var(--serif);
-    /* highlight colours: copied phrases cycle through hl-0..2, newly typed characters use hl-new */
-    --hl-0: #ffd1bb;
-    --hl-1: #abebc6;
-    --hl-2: #ccbfff;
-    --hl-new: #f7a6a6;
+    /* highlight colours (--hl-0..2, --hl-new): see "Highlight colour schemes" at the end */
     --band: var(--background);
 
     display: flex;
@@ -838,10 +839,23 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 
 /* ---------- Student navigation (top right) ---------- */
 
-.av-students { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; }
+.av-students { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; padding: 6px 0; }
 .av-students-label { font-size: 12pt; line-height: 1.2; margin: 0 0 4.5px; }
-.av-students-nav { display: flex; align-items: center; justify-content: flex-end; gap: 4.5px; }
-.av-student-flags { position: relative; display: flex; margin-right: 11.5px; }
+/* Laid out from the right: next, counter, previous, and the flag tag left of them. When the column is too
+   narrow for all of them (it never reaches into the edit distance in the middle), the flag tag wraps to
+   a line of its own below the navigation, at the right. */
+.av-students-nav {
+    display: flex;
+    flex-direction: row-reverse;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4.5px 4.5px;
+}
+#av-student-next { order: 1; }
+.av-student-counter { order: 2; }
+#av-student-prev { order: 3; margin-left: 11.5px; }
+.av-student-flags { order: 4; position: relative; display: flex; }
 .av-other-flagged {
     display: inline-flex;
     align-items: center;
@@ -867,8 +881,8 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 }
 .av-other-flagged.is-pulsing::after { animation: flag-pulse 1.6s cubic-bezier(.2, .6, .35, 1) 1; }
 @keyframes flag-pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(166, 0, 0, .45); }
-    100% { box-shadow: 0 0 0 14px rgba(166, 0, 0, 0); }
+    0%   { box-shadow: 0 0 0 0 var(--pulse); }
+    100% { box-shadow: 0 0 0 14px var(--pulse-end); }
 }
 @media (prefers-reduced-motion: reduce) {
     .av-other-flagged.is-pulsing::after { animation-duration: 0s; }
@@ -967,13 +981,13 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 .ft-question { flex: none; }
 .ft-flag-cell { display: flex; justify-content: center; }
 .ft-flag-cell .sl-flag { margin: 0; }
-.ft-flag-cell .sl-flag svg { width: 9px; height: 11px; }
+.ft-flag-cell .sl-flag svg { width: 50%; height: auto; transform: translateX(5%); }
 .ft-row .sl-bar { height: 20px; padding: 0 6px; border-radius: 5.5px; font-size: 10pt; }
 .ft-status { padding: 6px; color: var(--grey); }
 
 /* the pop-up when opening an answer outside the current selection */
 .scope-dialog p { margin: 0; line-height: 1.35; }
-.pill-orange { background: var(--orange); color: var(--navy); }
+.pill-orange { background: var(--orange); color: var(--on-accent); }
 .pill-orange:hover, .pill-orange:focus-visible { background: var(--orange-hover); }
 .pill-plain { background: transparent; }
 .pill-plain:hover, .pill-plain:focus-visible { background: var(--pill); }
@@ -1206,12 +1220,15 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 .av-status { flex: none; margin: 7.5px 0 0; text-align: center; }
 
 /* ---------- Bottom: snapshot navigation ---------- */
-/* Three columns: "Jump to largest edit" | the arrows, in the middle of the page | flag and To ANS */
+/* Three columns: "Jump to largest edit" | the arrows, in the middle of the page | flag and To ANS.
+   A side column is never narrower than its buttons: when one side needs more room than half of what is
+   left, the arrows move off the middle (only as far as needed). When even that does not fit, answers.js
+   adds .is-stacked: the arrows on a line of their own, the other buttons together on the line below. */
 
 .av-controls {
     flex: none;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     align-items: center;
     column-gap: 29.5px;
     padding: 10px 0;            /* the same space above and below the arrows as between the highlight toggle and the panes */
@@ -1275,6 +1292,16 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 }
 .av-controls-right .pill-button { font-size: 12pt; }
 .av-controls-right a[aria-disabled="true"] { opacity: .5; }
+
+.av-controls.is-stacked {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7.5px 12px;
+    padding: 7.5px 0;
+}
+.av-controls.is-stacked .av-snapshot-nav { order: -1; flex: 0 0 100%; justify-content: center; }
+.av-controls.is-stacked .av-snapshot-nav { flex-wrap: wrap; }
 
 #av-to-ans { padding: 0 10px 0 11px; }
 #av-to-ans svg { width: 12px; height: 12px; }
@@ -1508,7 +1535,7 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
     background: var(--flag-bg);
     color: var(--flag);
 }
-.sl-who .sl-flag svg { width: 9px; height: 11px; }
+.sl-who .sl-flag svg { width: 50%; height: auto; transform: translateX(5%); }
 
 .sl-bar-cell { min-width: 0; }
 .sl-bar {
@@ -1539,9 +1566,6 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
     .av-heading { margin-left: -6.5px; }
     .av-question { margin-left: 0; }
     .av-options { margin-right: 0; }
-    .av-controls { grid-template-columns: 1fr; justify-items: center; row-gap: 7.5px; padding: 7.5px 0; }
-    .av-jump, .av-controls-right { justify-self: center; }
-    .av-snapshot-nav { order: -1; }
 }
 
 @media (max-width: 688.5px) {
@@ -1558,5 +1582,408 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
     .av-slot { position: static; width: auto; }
     .av-slot.is-peek { display: none; }
     .av-pane { min-height: 168.5px; }
-    .av-snapshot-nav { flex-wrap: wrap; justify-content: center; gap: 7.5px; }
+    .av-snapshot-nav { gap: 7.5px; }
 }
+
+/* =================================================================================================
+   Courses that can be collapsed (landing page)
+   ================================================================================================= */
+
+.course-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    max-width: 100%;
+    margin: 0 0 0 -3px;
+    padding: 1px 1px 1px 3px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.course-toggle:hover, .course-toggle:focus-visible { background: var(--pill); }
+.course-name { min-width: 0; overflow-wrap: anywhere; }
+.course-triangle { width: 22px; height: 22px; margin: -3px 0; transition: transform .15s ease; }
+.course-toggle[aria-expanded="false"] .course-triangle { transform: rotate(-90deg); }
+.course-group.is-collapsed { margin-bottom: 9px; }
+@media (prefers-reduced-motion: reduce) { .course-triangle { transition: none; } }
+
+/* =================================================================================================
+   Settings pop-up
+   ================================================================================================= */
+
+.settings-dialog {
+    max-width: 520px;
+    max-height: calc(100vh - 40px);
+    padding: 20.5px 0 6px;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+}
+.settings-dialog[open] { display: flex; }
+.settings-dialog .fd-header { padding: 0 23px; margin-bottom: 8px; }
+.settings-body { overflow-y: auto; padding: 0 23px 14px; }
+
+.settings-section { margin-top: 12px; }
+.settings-section + .settings-section { margin-top: 26px; }
+.settings-heading {
+    margin: 0 0 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--pill-dark);
+    font-size: 10pt;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: var(--label);
+}
+
+.setting {
+    margin: 0 -10px;
+    padding: 9px 10px;
+    border-radius: 8px;
+}
+.setting + .setting { margin-top: 2px; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+.setting-label-row { display: flex; align-items: center; gap: 5px; }
+.setting-label { display: block; font-size: 13pt; font-weight: 700; line-height: 1.25; }
+.setting-description { margin: 2px 0 8px; color: var(--label); font-size: 11pt; line-height: 1.35; }
+.setting-help {
+    margin: 7px 0 0;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: var(--background);
+    color: var(--label);
+    font-size: 11pt;
+    line-height: 1.35;
+}
+
+.setting-select {
+    height: 31px;
+    max-width: 100%;
+    padding: 0 6px;
+    border: 2px solid var(--label);
+    border-radius: 5px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 12pt;
+    cursor: pointer;
+}
+.setting-select:focus-visible { outline: none; border-color: var(--navy); box-shadow: 0 0 0 2.5px var(--focus-ring); }
+
+/* "Change reminder settings" in the reminder pop-up: the reminder setting lights up for a moment */
+.setting.is-highlighted { animation: setting-highlight 2.4s ease-out 1; }
+@keyframes setting-highlight {
+    0%, 35% { background: var(--setting-highlight); box-shadow: inset 0 0 0 2px var(--orange); }
+    100%    { background: transparent; box-shadow: inset 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .setting.is-highlighted { animation-duration: 3s; animation-timing-function: steps(1, end); }
+}
+
+/* the order of the courses and of the assignments in them: two labelled drop-downs */
+.sort-fields {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 7px 12px;
+    margin-top: 7px;
+}
+.sort-label { color: var(--label); font-size: 11pt; }
+.sort-fields .setting-select { width: 100%; }
+@media (max-width: 480px) {
+    .sort-fields { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .sort-fields .setting-select { margin-bottom: 6px; }
+}
+
+/* on/off switch; the knob is at the right when it is on */
+.switch {
+    --switch-w: 46px;
+    --switch-h: 26px;
+    --knob: 20px;
+    position: relative;
+    flex: none;
+    width: var(--switch-w);
+    height: var(--switch-h);
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--switch-h) / 2);
+    background: var(--switch-off);
+    cursor: pointer;
+    transition: background .15s ease;
+}
+.switch:hover { background: var(--switch-off-hover); }
+.switch[aria-checked="true"] { background: var(--switch-on); }
+.switch[aria-checked="true"]:hover { background: var(--switch-on-hover); }
+.switch:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.switch-knob {
+    position: absolute;
+    top: calc((var(--switch-h) - var(--knob)) / 2);
+    left: calc((var(--switch-h) - var(--knob)) / 2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--knob);
+    height: var(--knob);
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2.5px rgba(0, 0, 0, .3);
+    transition: transform .15s ease;
+}
+.switch[aria-checked="true"] .switch-knob { transform: translateX(calc(var(--switch-w) - var(--switch-h))); }
+@media (prefers-reduced-motion: reduce) { .switch, .switch-knob { transition: none; } }
+
+
+/* the highlight colour schemes: a sample of each, the chosen one with a thick outline */
+.scheme-options { display: flex; flex-wrap: wrap; gap: 9px; }
+.scheme-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 10px 6px;
+    border: 2px solid var(--pill-dark);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+.scheme-option:hover { border-color: var(--grey); }
+.scheme-option[aria-checked="true"] { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.scheme-option:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.scheme-sample {
+    display: flex;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--card);
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 13pt;
+    line-height: 1.2;
+}
+.scheme-sample .hl-0 { background: var(--hl-0); }
+.scheme-sample .hl-1 { background: var(--hl-1); }
+.scheme-sample .hl-2 { background: var(--hl-2); }
+.scheme-name { font-size: 10.5pt; color: var(--label); }
+.scheme-option[aria-checked="true"] .scheme-name { color: var(--text); font-weight: 700; }
+
+/* =================================================================================================
+   Reminder to delete old data
+   ================================================================================================= */
+
+.reminder-dialog {
+    max-width: 560px;
+    max-height: calc(100vh - 40px);
+    display: none;
+    flex-direction: column;
+}
+.reminder-dialog[open] { display: flex; }
+.reminder-dialog .dialog-title { flex: none; }
+.reminder-text { flex: none; margin: 4px 0 12px; line-height: 1.4; }
+
+.reminder-list {
+    flex: 1 1 auto;
+    min-height: 60px;
+    overflow-y: auto;
+    padding: 6px 10px;
+    border: 1px solid var(--pill-dark);
+    border-radius: 8px;
+    background: var(--background);
+}
+.rm-course + .rm-course { margin-top: 8px; }
+.rm-course-head, .rm-assignment label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 4px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.rm-course-head:hover, .rm-assignment label:hover { background: var(--pill); }
+.rm-course-name { font-weight: 700; overflow-wrap: anywhere; }
+.rm-assignments { list-style: none; margin: 0; padding: 0 0 0 26px; }
+.rm-assignment-name { min-width: 0; overflow-wrap: anywhere; }
+.rm-added { margin-left: auto; padding-left: 10px; color: var(--grey); font-size: 10pt; white-space: nowrap; }
+.reminder-list input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--navy); cursor: pointer; }
+
+.reminder-dialog .dialog-error { flex: none; margin: 8px 0 0; }
+.reminder-buttons {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8.5px;
+    margin-top: 15.5px;
+}
+#reminder-settings { margin-right: auto; background: transparent; }
+#reminder-settings:hover, #reminder-settings:focus-visible { background: var(--pill); }
+@media (max-width: 520px) { #reminder-settings { margin-right: 0; } }
+
+/* "Snooze once" with a drop-down arrow attached to it, which opens a small menu */
+.split-button { position: relative; display: inline-flex; }
+body:not(.answer-page) .dialog .split-button .split-main { border-radius: 7px 2px 2px 7px; }
+body:not(.answer-page) .dialog .split-button .split-toggle { width: 29px; padding: 0; margin-left: 1.5px; border-radius: 2px 7px 7px 2px; }
+.split-toggle svg { width: 24px; height: 24px; transition: transform .15s ease; }
+.split-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.split-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 5px);
+    z-index: 5;
+    min-width: 100%;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--card);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .25), 0 0 0 1px var(--pill-dark);
+}
+.split-menu-item {
+    display: block;
+    width: 100%;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 12pt;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.split-menu-item:hover, .split-menu-item:focus-visible { background: var(--pill); outline: none; }
+
+/* =================================================================================================
+   Highlight colour schemes (Settings > Text highlighting colors)
+   Copied phrases cycle through --hl-0..2, newly typed text uses --hl-new. The colour-blind friendly
+   schemes were picked so that all four stay apart with protanopia/deuteranopia ("red_green") or
+   tritanopia ("blue_yellow"); the dark versions keep light text readable (contrast 5.5 or more).
+   ================================================================================================= */
+
+:root, [data-highlight="standard"] {
+    --hl-0: #ffd1bb;
+    --hl-1: #abebc6;
+    --hl-2: #ccbfff;
+    --hl-new: #f7a6a6;
+}
+[data-highlight="red_green"] {
+    --hl-0: #9ecbf4;
+    --hl-1: #f4e48e;
+    --hl-2: #dcdcdc;
+    --hl-new: #f0a35e;
+}
+[data-highlight="blue_yellow"] {
+    --hl-0: #7fd9d4;
+    --hl-1: #cfc6ff;
+    --hl-2: #ffb7c5;
+    --hl-new: #ff8a6b;
+}
+[data-theme="dark"][data-highlight="standard"], [data-theme="dark"] [data-highlight="standard"] {
+    --hl-0: #70402a;
+    --hl-1: #225c40;
+    --hl-2: #4b3f8c;
+    --hl-new: #962e2e;
+}
+[data-theme="dark"][data-highlight="red_green"], [data-theme="dark"] [data-highlight="red_green"] {
+    --hl-0: #233e84;
+    --hl-1: #583b34;
+    --hl-2: #2f5562;
+    --hl-new: #744504;
+}
+[data-theme="dark"][data-highlight="blue_yellow"], [data-theme="dark"] [data-highlight="blue_yellow"] {
+    --hl-0: #025097;
+    --hl-1: #384718;
+    --hl-2: #5f2d6f;
+    --hl-new: #7d1944;
+}
+
+/* =================================================================================================
+   Light and dark mode (Settings > Dark mode; base.html sets data-theme on <html>)
+   ================================================================================================= */
+
+:root {
+    --focus-ring: rgba(20, 1, 77, .15);
+    --header-hover: #f68c5c;               /* the settings button on the orange header */
+    --pulse: rgba(166, 0, 0, .45);          /* the flag tag's pulse in the answer view */
+    --pulse-end: rgba(166, 0, 0, 0);
+    --setting-highlight: #fff0e8;
+    --switch-off: #bdbdbd;
+    --switch-off-hover: #a8a8a8;
+    --switch-on: #14014d;
+    --switch-on-hover: #2a1773;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --orange: #f2925f;
+    --orange-hover: #ffa478;
+    --navy: #b6a6ff;            /* links, focus rings, outlines: the navy of the logo, made light */
+    --on-accent: #14014d;
+    --text: #e6e6e6;
+    --label: #c2c2c2;
+    --grey: #9a9a9a;
+    --grey-light: #9a9a9a;
+    --background: #17171b;
+    --card: #232328;
+    --border: #4f4f57;
+    --pill: #33333a;
+    --pill-hover: #3f3f47;
+    --pill-dark: #3a3a42;
+    --pill-dark-hover: #484851;
+    --flag-bg: #4f2023;
+    --flag-bg-hover: #60282c;
+    --flag: #ff8f8f;
+    --flag-hover: #ffabab;
+    --danger: #ff8f8f;
+    --purple-bg: #45368f;
+    --purple: #ddd5ff;
+    --warning-bg: #3e3416;
+    --warning: #efcd6b;
+    --shadow: 0 3px 8px rgba(0, 0, 0, .6);
+    --shadow-nav: 0 3px 8px rgba(0, 0, 0, .5);
+    --focus-ring: rgba(182, 166, 255, .25);
+    --header-hover: #e07f4f;
+    --pulse: rgba(255, 120, 120, .85);
+    --pulse-end: rgba(255, 120, 120, 0);
+    --setting-highlight: #3d2a20;
+    --switch-off: #55555e;
+    --switch-off-hover: #63636d;
+    --switch-on: #7c66f0;
+    --switch-on-hover: #8d79f5;
+}
+
+/* the things that had a fixed light colour */
+[data-theme="dark"] .pill-button.danger { background: #b3261e; color: #ffffff; }
+[data-theme="dark"] .pill-button.danger:hover, [data-theme="dark"] .pill-button.danger:focus-visible { background: #c93a30; }
+[data-theme="dark"] .dialog { box-shadow: 0 8.5px 34px rgba(0, 0, 0, .7), 0 0 0 1px var(--border); }
+[data-theme="dark"] .dialog::backdrop { background: rgba(0, 0, 0, .65); }
+[data-theme="dark"] .add-input { background: var(--background); }
+[data-theme="dark"] .retrieval-card.is-error { border-color: #7a3438; background: #2c1d1f; }
+[data-theme="dark"] .retrieval-card.is-done { border-color: #6e5d22; background: #2a261a; }
+[data-theme="dark"] .incomplete-button:hover, [data-theme="dark"] .incomplete-button:focus-visible { background: #524520; }
+[data-theme="dark"] .ft-row:hover { background: #2c2c32; }
+[data-theme="dark"] .ft-row.is-current { background: #34343b; }
+[data-theme="dark"] .highlight-toggle { color: #d0d0d0; }
+[data-theme="dark"] .highlight-toggle.is-on { color: var(--purple); }
+[data-theme="dark"] .highlight-toggle.is-on:hover:not(:disabled) { --toggle-bg: #5544a8; }
+[data-theme="dark"] .highlight-toggle:disabled.is-on { color: #d0d0d0; }
+[data-theme="dark"] .av-pane.is-empty { background: #1d1d22; }
+[data-theme="dark"] .av-jump:hover:not(:disabled), [data-theme="dark"] .av-jump:focus-visible { background: #2c2c32; }
+[data-theme="dark"] .round-button:hover:not(:disabled) { background: #2c2c32; }
+[data-theme="dark"] .flag-button.is-flagged { background: #b3261e; color: #ffffff; }
+[data-theme="dark"] .av-chart { --chart-bar: #55555e; --chart-bar-hover: #74747e; --chart-handle: #e6e6e6; }
+[data-theme="dark"] .skeleton-bar {
+    background-color: #2e2e34;
+    background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, .08) 50%, rgba(255, 255, 255, 0) 65%);
+}
+[data-theme="dark"] .sl-row:hover { background: #2a2a30; }
+[data-theme="dark"] .sl-row.is-current { background: #303037; }
+[data-theme="dark"] .student-dialog { box-shadow: 0 7.5px 30.5px rgba(0, 0, 0, .7), 0 0 0 1px var(--border); }
+[data-theme="dark"] .add-input:focus { box-shadow: 0 0 0 2.5px var(--focus-ring); }
+[data-theme="dark"] .ft-box { filter: drop-shadow(0 0 .6px rgba(255, 255, 255, .35)) drop-shadow(0 3px 7px rgba(0, 0, 0, .5)); }

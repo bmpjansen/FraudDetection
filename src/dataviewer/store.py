@@ -505,7 +505,8 @@ def get_assignment_tree() -> dict:
     """
     All loaded assignments, grouped by course.
     Courses are ordered by when their first assignment was added (newest first),
-    assignments within a course by when they were added (newest first).
+    assignments within a course by when they were added (newest first). The landing page re-sorts
+    them as set in the settings (by name, first_added_at or last_added_at of a course).
     """
     courses: dict[str, dict] = {}
 
@@ -562,11 +563,14 @@ def get_assignment_tree() -> dict:
 
         key = _course_key(info["course"])
         if key not in courses:
-            courses[key] = {**info["course"], "key": key, "first_added_at": info["added_at"], "assignments": []}
+            courses[key] = {**info["course"], "key": key, "first_added_at": info["added_at"],
+                            "last_added_at": info["added_at"], "assignments": []}
         course = courses[key]
         course["assignments"].append(assignment)
         if info["added_at"] < course["first_added_at"]:
             course["first_added_at"] = info["added_at"]
+        if info["added_at"] > course["last_added_at"]:
+            course["last_added_at"] = info["added_at"]
         # a later-fetched assignment may know the full course name
         for field in ("name", "code", "year"):
             if not course.get(field) and info["course"].get(field):

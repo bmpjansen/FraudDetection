@@ -2,7 +2,7 @@ from pathlib import Path
 
 from flask_executor import Executor
 
-from . import routes, responses, store, flags, retrieval, ans_keys
+from . import routes, responses, store, flags, retrieval, ans_keys, settings
 
 
 def init(response_dir: Path, results_dir: Path, user_dir: Path, ex: Executor):
@@ -10,4 +10,5 @@ def init(response_dir: Path, results_dir: Path, user_dir: Path, ex: Executor):
     store.init(response_dir, results_dir)
     flags.init(user_dir)
     ans_keys.init(user_dir)
+    settings.init(user_dir)
     retrieval.init(response_dir, results_dir, ex)

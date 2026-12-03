@@ -45,12 +45,24 @@ independent of each other. The old endpoints in routes.py keep working for the c
 
     GET /api/ans-key
         The API key Ans most recently accepted (filled into the Add pop-up), or null.
+
+    GET /api/settings
+    PUT /api/settings   {"<setting>": <value>, ...}
+        The settings of the settings pop-up (see settings.py). PUT changes the given ones and returns
+        all of them; turning "remember_api_key" off also removes the remembered key.
+
+    GET /api/reminders
+        The courses whose last assignment was added longer ago than the "reminder_after" setting, with
+        their assignments that are not snoozed (the pop-up asking to delete old data).
+
+    POST /api/reminders/snooze   {"assignments": [123, ...], "duration": "session" | "1_week" | "1_month"}
+        Do not remind about these assignments for this run of the program, a week or a month.
 """
 import logging
 
 from flask import Blueprint, jsonify, request
 
-from src.dataviewer import ans_keys, flags, responses, retrieval, store
+from src.dataviewer import ans_keys, flags, responses, retrieval, settings, store
 
 api_routes = Blueprint('api_routes', __name__)
 logger = logging.getLogger(__name__)
@@ -70,16 +82,21 @@ def _optional_int(name: str) -> int | None:
         raise ValueError(f"'{name}' should be a number, got {value!r}")
 
 
+def _assignment_tree() -> dict:
+    tree = store.get_assignment_tree()
+    # An assignment that is being fetched is shown as a progress card instead (its files are incomplete).
+    busy = retrieval.active_ids()
+    if busy:
+        for course in tree["courses"]:
+            course["assignments"] = [a for a in course["assignments"] if a["id"] not in busy]
+        tree["courses"] = [c for c in tree["courses"] if c["assignments"]]
+    return tree
+
+
 @api_routes.route("/api/assignments", methods=["GET"])
 def assignments():
     try:
-        tree = store.get_assignment_tree()
-        # An assignment that is being fetched is shown as a progress card instead (its files are incomplete).
-        busy = retrieval.active_ids()
-        if busy:
-            for course in tree["courses"]:
-                course["assignments"] = [a for a in course["assignments"] if a["id"] not in busy]
-            tree["courses"] = [c for c in tree["courses"] if c["assignments"]]
+        tree = _assignment_tree()
         tree["retrievals"] = retrieval.get_retrievals()
         return jsonify(tree), 200
     except Exception as e:
@@ -146,6 +163,7 @@ def delete_assignment(assignment_id: int):
         return _error(f"Could not delete assignment {assignment_id}: {e}", 500)
 
     ans_keys.forget_assignment(assignment_id)
+    settings.forget_assignment(assignment_id)
 
     # The old viewer keeps its own copy of the tree; rebuild it so it no longer points at deleted files.
     try:
@@ -252,3 +270,44 @@ def retry_assignment(assignment_id: int):
 def ans_key():
     # only for this computer: the program runs locally and the page is served to localhost
     return jsonify({"api_key": ans_keys.last_successful()}), 200
+
+
+@api_routes.route("/api/settings", methods=["GET"])
+def get_settings():
+    return jsonify(settings.get()), 200
+
+
+@api_routes.route("/api/settings", methods=["PUT"])
+def put_settings():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("Send the settings to change as a JSON object.", 400)
+    try:
+        out = settings.update(data)
+    except ValueError as e:
+        return _error(str(e), 400)
+    if data.get("remember_api_key") is False:
+        ans_keys.forget_last_successful()
+    return jsonify(out), 200
+
+
+@api_routes.route("/api/reminders", methods=["GET"])
+def reminders():
+    try:
+        return jsonify(settings.due_reminders(_assignment_tree()["courses"])), 200
+    except Exception as e:
+        logger.exception(e)
+        return _error(str(e), 500)
+
+
+@api_routes.route("/api/reminders/snooze", methods=["POST"])
+def snooze_reminders():
+    data = request.get_json(silent=True) or {}
+    ids = data.get("assignments")
+    if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+        return _error("'assignments' should be a list of assignment ids", 400)
+    try:
+        settings.snooze(ids, str(data.get("duration")))
+    except ValueError as e:
+        return _error(str(e), 400)
+    return jsonify({"snoozed": ids}), 200

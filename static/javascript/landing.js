@@ -4,6 +4,7 @@
     "use strict";
 
     const EXPANDED_KEY = "fraudDetection.expanded";
+    const COLLAPSED_COURSES_KEY = "fraudDetection.collapsedCourses";
 
     const list = document.getElementById("assignment-list");
     const deleteDialog = document.getElementById("delete-dialog");
@@ -27,6 +28,7 @@
     let pendingDelete = null; // assignment waiting for confirmation
     let flagsRequest = 0;     // number of the latest flag overview request (older answers are ignored)
     let flagsShown = null;    // {students, expected}: what the flag overview pop-up shows
+    let lastData = null;      // the last answer of GET /api/assignments (rendered again when the order changes)
 
     // ---------------------------------------------------------------- remembered open/closed state
 
@@ -45,6 +47,25 @@
             localStorage.setItem(EXPANDED_KEY, JSON.stringify([...expanded]));
         } catch (e) {
             // not important: the tree just opens collapsed next time
+        }
+    }
+
+    // courses whose assignments are hidden (a click on the course name), by course key
+    function loadCollapsedCourses() {
+        try {
+            return new Set(JSON.parse(localStorage.getItem(COLLAPSED_COURSES_KEY) || "[]"));
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    const collapsedCourses = loadCollapsedCourses();
+
+    function saveCollapsedCourses() {
+        try {
+            localStorage.setItem(COLLAPSED_COURSES_KEY, JSON.stringify([...collapsedCourses]));
+        } catch (e) {
+            // not important: the course is just shown open next time
         }
     }
 
@@ -72,6 +93,8 @@
     const EXTERNAL_ICON = '<svg class="icon" viewBox="0 0 15.70 15.70" aria-hidden="true"><path d="m 1.74,15.70 q -0.72,0 -1.22,-0.51 q -0.50,-0.51 -0.51,-1.22 l 0,-12.21 q 0,-0.72 0.51,-1.22 q 0.51,-0.50 1.22,-0.51 l 5.23,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 l -5.23,0 l 0,12.21 l 12.21,0 l 0,-5.23 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,5.23 q 0,0.71 -0.51,1.22 q -0.51,0.51 -1.22,0.51 z m 12.21,-12.73 l -7.50,7.50 q -0.24,0.24 -0.61,0.24 q -0.36,0 -0.61,-0.24 q -0.24,-0.24 -0.23,-0.61 q 0,-0.36 0.24,-0.61 l 7.49,-7.50 l -2.26,0 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 l 4.36,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,4.36 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 z"/></svg>';
     const BIN_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,21q-0.82,0-1.41-0.59T5,19V6Q4.58,6 4.29,5.71Q4,5.43 4,5T4.29,4.29T5,4H9Q9,3.57 9.29,3.29Q9.58,3 10,3h4q0.43,0 0.71,0.29T15,4h4q0.43,0 0.71,0.29T20,5T19.71,5.71T19,6V19q0,0.82-0.59,1.41T17,21H7ZM17,6H7V19H17V6ZM10.71,16.71Q11,16.43 11,16V9q0-0.43-0.29-0.71T10,8Q9.58,8 9.29,8.29T9,9v7q0,0.43 0.29,0.71Q9.58,17 10,17t0.71-0.29Zm4,0Q15,16.43 15,16V9q0-0.43-0.29-0.71T14,8T13.29,8.29T13,9v7q0,0.43 0.29,0.71T14,17t0.71-0.29ZM7,6V19V6Z"/></svg>';
     // Not in the mockups
+    // Material Symbols Rounded "arrow_drop_down": after a course name, turned to the right when the course is collapsed
+    const TRIANGLE_ICON = '<svg class="icon course-triangle" viewBox="0 -960 960 960" aria-hidden="true"><path d="M459-381 314-526q-3-3-4.5-6.5T308-540q0-8 5.5-14t14.5-6h304q9 0 14.5 6t5.5 14q0 2-6 14L501-381q-5 5-10 7t-11 2q-6 0-11-2t-10-7Z"/></svg>';
     // Material Symbols "warning" (outlined)
     const WARNING_ICON_ROUNDED = '<svg class="icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M109-120q-11 0-20-5.5T75-140q-5-9-5.5-19.5T75-180l370-640q6-10 15.5-15t19.5-5q10 0 19.5 5t15.5 15l370 640q6 10 5.5 20.5T885-140q-5 9-14 14.5t-20 5.5H109Zm69-80h604L480-720 178-200Zm330.5-51.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5Zm0-120Q520-383 520-400v-120q0-17-11.5-28.5T480-560q-17 0-28.5 11.5T440-520v120q0 17 11.5 28.5T480-360q17 0 28.5-11.5ZM480-460Z"/></svg>';   // Material Symbols Rounded "warning"
     const WARNING_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.73,21q-0.27,0-0.5-0.14T1.88,20.5T1.74,20.01T1.88,19.5l9.25-16q0.15-0.25 0.39-0.38T12,3t0.49,0.13T12.88,3.5l9.25,16q0.15,0.25 0.14,0.51T22.13,20.5t-0.35,0.36T21.28,21H2.73Zm1.73-2h15.1L12,6L4.45,19Zm8.26-1.29Q13,17.43 13,17t-0.29-0.71T12,16t-0.71,0.29T11,17t0.29,0.71T12,18t0.71-0.29Zm0-3Q13,14.43 13,14V11q0-0.43-0.29-0.71T12,10t-0.71,0.29T11,11v3q0,0.42 0.29,0.71T12,15t0.71-0.29ZM12,12.5Z"/></svg>';
@@ -103,13 +126,13 @@
         return badge;
     }
 
-    // "2×" and a round flag after a question or subquestion (as in the flag list): its number of
+    // A round flag and "×2" after a question or subquestion (as in the flag list): its number of
     // flagged answers. Nothing when none.
     function flagCount(count) {
         if (!count) return null;
         const text = el("span", "flag-tally tree-flags");
         text.title = count + (count === 1 ? " flagged answer" : " flagged answers") + " here";
-        text.append(el("span", "flag-tally-count", count + "×"), flagDot());
+        text.append(flagDot(), el("span", "flag-tally-count", "×" + count));
         return text;
     }
 
@@ -167,6 +190,52 @@
         }
         return parts.join(" ");
     }
+
+    // ---------------------------------------------------------------- order (set in the settings)
+
+    const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
+
+    function currentSettings() {
+        return (window.appSettings && window.appSettings.get()) || {};
+    }
+
+    function compareTimes(a, b) {
+        return a < b ? -1 : (a > b ? 1 : 0);
+    }
+
+    // The courses and the assignments in them, ordered as set in the settings (new arrays)
+    function sortCourses(courses) {
+        const settings = currentSettings();
+        const courseSort = settings.course_sort || "first_added_desc";
+        const assignmentSort = settings.assignment_sort || "name_asc";
+
+        function compareAssignments(a, b) {
+            switch (assignmentSort) {
+                case "name_desc": return collator.compare(b.name, a.name) || compareTimes(b.added_at, a.added_at);
+                case "added_desc": return compareTimes(b.added_at, a.added_at) || collator.compare(a.name, b.name);
+                case "added_asc": return compareTimes(a.added_at, b.added_at) || collator.compare(a.name, b.name);
+                default: return collator.compare(a.name, b.name) || compareTimes(b.added_at, a.added_at);
+            }
+        }
+
+        function compareCourses(a, b) {
+            const byName = collator.compare(courseLabel(a), courseLabel(b));
+            switch (courseSort) {
+                case "name_asc": return byName;
+                case "name_desc": return -byName;
+                case "first_added_asc": return compareTimes(a.first_added_at, b.first_added_at) || byName;
+                case "last_added_desc": return compareTimes(b.last_added_at, a.last_added_at) || byName;
+                case "last_added_asc": return compareTimes(a.last_added_at, b.last_added_at) || byName;
+                default: return compareTimes(b.first_added_at, a.first_added_at) || byName;
+            }
+        }
+
+        return courses.map(function (course) {
+            return Object.assign({}, course, {assignments: course.assignments.slice().sort(compareAssignments)});
+        }).sort(compareCourses);
+    }
+
+    window.appSortCourses = sortCourses;   // the reminder pop-up lists the courses in the same order
 
     function formatDate(iso) {
         const date = new Date(iso);
@@ -327,9 +396,39 @@
         incompleteSection.hidden = courses.length === 0;
     }
 
+    // A course with its assignments; a click on the course name (or its triangle) hides or shows them
+    function renderCourse(course) {
+        const group = el("section", "course-group");
+        const items = el("div", "course-assignments");
+        const open = !collapsedCourses.has(course.key);
+        items.hidden = !open;
+        group.classList.toggle("is-collapsed", !open);
+
+        const title = el("h2", "course-title");
+        const button = el("button", "course-toggle");
+        button.type = "button";
+        button.setAttribute("aria-expanded", String(open));
+        button.title = "Show or hide the assignments of this course";
+        button.append(el("span", "course-name", courseLabel(course)), svg(TRIANGLE_ICON));
+        button.addEventListener("click", function () {
+            const nowOpen = button.getAttribute("aria-expanded") !== "true";
+            button.setAttribute("aria-expanded", String(nowOpen));
+            items.hidden = !nowOpen;
+            group.classList.toggle("is-collapsed", !nowOpen);
+            if (nowOpen) collapsedCourses.delete(course.key); else collapsedCourses.add(course.key);
+            saveCollapsedCourses();
+        });
+        title.append(button);
+
+        course.assignments.forEach(function (a) { items.append(renderAssignment(a)); });
+        group.append(title, items);
+        return group;
+    }
+
     function render(data) {
+        lastData = data;
         list.replaceChildren();
-        const allCourses = (data && data.courses) || [];
+        const allCourses = sortCourses((data && data.courses) || []);
         renderIncompleteList(splitCourses(allCourses, true));
         const courses = splitCourses(allCourses, false);
 
@@ -341,13 +440,28 @@
             return;
         }
 
-        courses.forEach(function (course) {
-            const group = el("section", "course-group");
-            group.append(el("h2", "course-title", courseLabel(course)));
-            course.assignments.forEach(function (a) { group.append(renderAssignment(a)); });
-            list.append(group);
-        });
+        courses.forEach(function (course) { list.append(renderCourse(course)); });
     }
+
+    // A different order chosen in the settings: show it right away
+    document.addEventListener("settingschange", function (event) {
+        const changes = event.detail.changes || {};
+        if (lastData && ("course_sort" in changes || "assignment_sort" in changes)) {
+            render(lastData);
+        }
+    });
+
+    // Assignments deleted elsewhere on the page (the reminder to delete old data): reload the list
+    document.addEventListener("assignmentschange", function (event) {
+        const ids = (event.detail && event.detail.deleted) || [];
+        if (ids.length) {
+            expanded.forEach(function (k) {
+                if (ids.some(function (id) { return k === "a:" + id || k.startsWith("e:" + id + "/"); })) expanded.delete(k);
+            });
+            saveExpanded();
+        }
+        load();
+    });
 
     function showError(message) {
         list.replaceChildren();
@@ -433,7 +547,7 @@
         return "/answers?" + params.toString();
     }
 
-    // student id, "2 ×" and a flag | View answers | Open in ANS
+    // student id, a flag and "×2" | View answers | Open in ANS
     function renderFlaggedStudent(student) {
         const item = el("li", "fd-row");
 
@@ -441,7 +555,7 @@
         who.append(svg(PERSON_ICON), el("span", "fd-id", student.user_id != null ? String(student.user_id) : "Unknown student"));
         const flags = el("span", "flag-tally fd-flags");
         flags.title = student.n_flags + (student.n_flags === 1 ? " flagged answer" : " flagged answers");
-        flags.append(el("span", "flag-tally-count", student.n_flags + "×"), flagDot());
+        flags.append(flagDot(), el("span", "flag-tally-count", "×" + student.n_flags));
         who.append(flags);
 
         let view;
@@ -877,6 +991,7 @@
         });
         addKey.value = "";
         setKeyVisible(false);
+        document.getElementById("add-api-key-remembered").hidden = currentSettings().remember_api_key === false;
         // empty every time, unless a "Try again" asks for a specific assignment
         addId.value = assignmentId !== undefined ? assignmentId : "";
         addSubmit.disabled = false;
@@ -961,10 +1076,11 @@
             addKey.value = "";
             addId.value = "";
             addDialog.close();
-            // pick up the new progress card right away
+            // pick up the new progress card right away; a re-fetched assignment leaves "Loaded assignments"
+            // (it is shown under "In progress" only, see GET /api/assignments)
             clearTimeout(pollTimer);
             running.add(data.retrieval.assignment_id);
-            await poll();
+            await load();
         } catch (e) {
             addError.textContent = "Could not reach the program (" + e.message + "). Is it still running?";
             addError.hidden = false;

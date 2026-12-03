@@ -3,13 +3,24 @@ import os
 
 from flask import render_template, send_from_directory, jsonify, request, Blueprint
 
-from src.dataviewer import responses, store
+from src.dataviewer import responses, settings, store
 from src.dataviewer.api import api_routes
 
 dv_routes = Blueprint('dv_routes', __name__)
 # New stateless JSON API (see api.py), registered here so app.py does not need to change
 dv_routes.register_blueprint(api_routes)
 logger = logging.getLogger(__name__)
+
+
+@dv_routes.app_context_processor
+def inject_settings():
+    # base.html sets the colour scheme from these before the page is drawn (no flash of the light theme),
+    # and passes them to the page's scripts
+    try:
+        return {"settings": settings.get()}
+    except Exception as e:
+        logger.warning(f"Could not read the settings: {e}")
+        return {"settings": dict(settings.DEFAULTS)}
 
 
 @dv_routes.route('/static/<path:filename>')

@@ -6,7 +6,8 @@ The Ans API keys the program remembers, in <user_dir>/ans_keys.json:
       "assignments": {"<assignment id>": "<the key its last fetch used>"}
     }
 
-"last_successful" is filled into the Add pop-up. The key per assignment is kept while that
+"last_successful" is filled into the Add pop-up. It is only stored while the setting "Remember API key"
+is on (settings.py); turning it off removes it. The key per assignment is kept while that
 assignment is not completely fetched, so "Try again" on an incomplete assignment can use it again;
 it is removed once the assignment was fetched completely, or deleted.
 
@@ -18,6 +19,8 @@ import logging
 import os
 from pathlib import Path
 from threading import Lock
+
+from src.dataviewer import settings
 
 logger = logging.getLogger(__name__)
 
@@ -71,11 +74,15 @@ def for_assignment(assignment_id: int) -> str | None:
 
 def remember(assignment_id: int, api_key: str):
     """
-    Ans accepted `api_key` for this assignment: remember it for the assignment and as the last successful key.
+    Ans accepted `api_key` for this assignment: remember it for the assignment (until it is fetched
+    completely), and as the last successful key when the setting "Remember API key" is on.
     """
     with _lock:
         data = _read()
-        data["last_successful"] = api_key
+        if settings.remember_api_key():
+            data["last_successful"] = api_key
+        else:
+            data.pop("last_successful", None)
         assignments = data.get("assignments")
         if not isinstance(assignments, dict):
             assignments = {}
@@ -93,4 +100,15 @@ def forget_assignment(assignment_id: int):
         assignments = data.get("assignments")
         if isinstance(assignments, dict) and str(assignment_id) in assignments:
             del assignments[str(assignment_id)]
+            _write(data)
+
+
+def forget_last_successful():
+    """
+    "Remember API key" was turned off: remove the remembered key.
+    """
+    with _lock:
+        data = _read()
+        if "last_successful" in data:
+            del data["last_successful"]
             _write(data)

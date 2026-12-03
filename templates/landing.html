@@ -96,7 +96,8 @@
                 </div>
                 <p id="add-api-key-help" class="add-help" hidden>
                     Create one on <a href="https://ans.app/users/api_tokens" target="_blank" rel="noopener">ans.app/users/api_tokens</a>.
-                    The last key that worked is remembered on this computer and filled in here next time.
+                    <span id="add-api-key-remembered">The last key that worked is remembered on this computer and filled in
+                    here next time (you can turn this off in the settings).</span>
                 </p>
                 <div class="add-input-wrap">
                     <input id="add-api-key" class="add-input has-reveal" type="password" autocomplete="off" spellcheck="false"
@@ -179,8 +180,152 @@
                 assignment ID <b id="incomplete-failed-id" class="id-chip"></b>.</p>
         </div>
     </dialog>
+
+    <!-- Settings (the gear at the top right); see settings.js. Every change is saved right away. -->
+    <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-dialog-title">
+        <div class="fd-header">
+            <button id="settings-dialog-close" class="icon-button dialog-close" type="button" title="Close (Esc)">
+                <svg class="icon" viewBox="0 0 25.12 25.12" aria-hidden="true"><path d="m 23.11,23.11 l -21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/><path d="m 2,23.11 l 21.11,-21.11" fill="none" stroke="currentColor" stroke-width="3.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="visually-hidden">Close</span>
+            </button>
+            <h2 id="settings-dialog-title" class="dialog-title">Settings</h2>
+        </div>
+
+        <div class="settings-body">
+            <section class="settings-section" aria-labelledby="settings-privacy-title">
+                <h3 id="settings-privacy-title" class="settings-heading">Data and privacy</h3>
+
+                <div class="setting">
+                    <div class="setting-row">
+                        <div class="setting-label-row">
+                            <span id="set-remember-key-label" class="setting-label">Remember API key</span>
+                            <button class="help-button" type="button" aria-controls="set-remember-key-help" aria-expanded="false"
+                                    title="What does this do?"><svg class="icon" viewBox="0 0 15.00 15.00" aria-hidden="true"><path d="m 8.13,11.72 q 0.26,-0.26 0.26,-0.66 q 0,-0.39 -0.26,-0.66 q -0.27,-0.26 -0.66,-0.26 q -0.39,0 -0.66,0.26 q -0.26,0.27 -0.26,0.66 q 0,0.39 0.26,0.66 q 0.27,0.27 0.66,0.27 q 0.39,0 0.66,-0.27 z m -0.63,3.26 q -1.55,0 -2.92,-0.59 q -1.36,-0.59 -2.37,-1.60 q -1.01,-1.00 -1.60,-2.37 q -0.59,-1.37 -0.59,-2.92 q 0,-1.56 0.59,-2.92 q 0.59,-1.37 1.60,-2.37 q 1.01,-1.02 2.37,-1.60 q 1.37,-0.59 2.92,-0.59 q 1.55,0 2.92,0.59 q 1.37,0.59 2.37,1.60 q 1.01,1.01 1.60,2.37 q 0.59,1.36 0.59,2.92 q 0,1.56 -0.59,2.92 q -0.59,1.36 -1.60,2.37 q -1.01,1.01 -2.37,1.60 q -1.36,0.59 -2.92,0.59 z m 0,-1.49 q 2.51,0 4.25,-1.74 q 1.74,-1.73 1.73,-4.25 q 0,-2.52 -1.73,-4.25 q -1.73,-1.74 -4.25,-1.74 q -2.52,0 -4.25,1.74 q -1.72,1.73 -1.74,4.25 q -0.02,2.52 1.74,4.25 q 1.76,1.74 4.25,1.74 z m 0,-6.00 z m 0.07,-3.22 q 0.47,0 0.81,0.30 q 0.34,0.30 0.34,0.75 q 0,0.41 -0.25,0.72 q -0.25,0.31 -0.56,0.60 q -0.42,0.37 -0.75,0.82 q -0.32,0.45 -0.32,1.02 q 0,0.26 0.19,0.44 q 0.19,0.17 0.45,0.17 q 0.28,0 0.48,-0.18 q 0.19,-0.18 0.25,-0.47 q 0.07,-0.39 0.33,-0.70 q 0.26,-0.30 0.56,-0.59 q 0.43,-0.41 0.74,-0.90 q 0.30,-0.48 0.30,-1.08 q 0,-0.95 -0.78,-1.56 q -0.78,-0.61 -1.80,-0.60 q -0.71,0 -1.35,0.30 q -0.64,0.30 -0.98,0.92 q -0.13,0.22 -0.08,0.47 q 0.04,0.24 0.25,0.38 q 0.26,0.15 0.54,0.09 q 0.28,-0.06 0.47,-0.31 q 0.20,-0.28 0.50,-0.43 q 0.30,-0.15 0.64,-0.15 z"/></svg><span class="visually-hidden"> Help for Remember API key</span></button>
+                        </div>
+                        <button id="set-remember-key" class="switch" type="button" role="switch" aria-checked="true"
+                                aria-labelledby="set-remember-key-label"><span class="switch-knob"></span></button>
+                    </div>
+                    <p id="set-remember-key-help" class="setting-help" hidden>When turned on, your last used API key is
+                        stored on your PC. This way, you do not have to enter it each time you add a new assignment.</p>
+                </div>
+
+                <div id="setting-reminder" class="setting setting-stacked">
+                    <label for="set-reminder-after" class="setting-label">Reminders to delete student data</label>
+                    <p class="setting-description">You get reminders to delete student data from your PC once you no
+                        longer need it. How long after you last added an assignment to a course do you want a
+                        reminder to delete that course's data?</p>
+                    <select id="set-reminder-after" class="setting-select">
+                        <option value="5_minutes">After 5 minutes</option>
+                        <option value="1_month">After 1 month</option>
+                        <option value="3_months">After 3 months</option>
+                        <option value="6_months">After 6 months</option>
+                        <option value="9_months">After 9 months</option>
+                        <option value="1_year">After 1 year</option>
+                        <option value="never">Never</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="settings-appearance-title">
+                <h3 id="settings-appearance-title" class="settings-heading">Appearance</h3>
+
+                <div class="setting setting-stacked">
+                    <span class="setting-label">Sorting of loaded assignments</span>
+                    <div class="sort-fields">
+                        <label for="set-course-sort" class="sort-label">Courses</label>
+                        <select id="set-course-sort" class="setting-select">
+                            <option value="name_asc">Course name (a-z)</option>
+                            <option value="name_desc">Course name (z-a)</option>
+                            <option value="first_added_desc">First assignment added (recent-old)</option>
+                            <option value="first_added_asc">First assignment added (old-recent)</option>
+                            <option value="last_added_desc">Last assignment added (recent-old)</option>
+                            <option value="last_added_asc">Last assignment added (old-recent)</option>
+                        </select>
+                        <label for="set-assignment-sort" class="sort-label">Assignments in a course</label>
+                        <select id="set-assignment-sort" class="setting-select">
+                            <option value="name_asc">Assignment name (a-z)</option>
+                            <option value="name_desc">Assignment name (z-a)</option>
+                            <option value="added_desc">Date added (recent-old)</option>
+                            <option value="added_asc">Date added (old-recent)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="setting">
+                    <div class="setting-row">
+                        <span id="set-dark-mode-label" class="setting-label">Dark mode</span>
+                        <button id="set-dark-mode" class="switch" type="button" role="switch" aria-checked="false"
+                                aria-labelledby="set-dark-mode-label"><span class="switch-knob"></span></button>
+                    </div>
+                </div>
+
+                <div class="setting setting-stacked">
+                    <span id="set-highlight-label" class="setting-label">Text highlighting colors</span>
+                    <p class="setting-description">The colors that mark copied phrases in the answers.</p>
+                    <div id="set-highlight" class="scheme-options" role="radiogroup" aria-labelledby="set-highlight-label">
+                        <button class="scheme-option" type="button" role="radio" aria-checked="true" data-value="standard"
+                                title="The standard colors">
+                            <span class="scheme-sample" data-highlight="standard"><span class="hl-0">Ex</span><span class="hl-1">am</span><span class="hl-2">ple</span></span>
+                            <span class="scheme-name">Standard</span>
+                        </button>
+                        <button class="scheme-option" type="button" role="radio" aria-checked="false" data-value="red_green"
+                                title="Easier to tell apart with red-green color blindness (protanopia, deuteranopia)">
+                            <span class="scheme-sample" data-highlight="red_green"><span class="hl-0">Ex</span><span class="hl-1">am</span><span class="hl-2">ple</span></span>
+                            <span class="scheme-name">Red-green safe</span>
+                        </button>
+                        <button class="scheme-option" type="button" role="radio" aria-checked="false" data-value="blue_yellow"
+                                title="Easier to tell apart with blue-yellow color blindness (tritanopia)">
+                            <span class="scheme-sample" data-highlight="blue_yellow"><span class="hl-0">Ex</span><span class="hl-1">am</span><span class="hl-2">ple</span></span>
+                            <span class="scheme-name">Blue-yellow safe</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+            <p id="settings-error" class="add-field-error" role="alert" hidden></p>
+        </div>
+    </dialog>
+
+    <!-- Turning "Remember API key" off while a key is stored -->
+    <dialog id="forget-key-dialog" class="dialog" aria-labelledby="forget-key-title">
+        <h2 id="forget-key-title" class="dialog-title">Are you sure?</h2>
+        <p>Your last used API key will be removed from your computer. You will have to enter it again when you add
+           a new assignment.</p>
+        <div class="dialog-buttons">
+            <button id="forget-key-cancel" class="pill-button" type="button" autofocus>Cancel</button>
+            <button id="forget-key-confirm" class="pill-button danger" type="button">Remove key</button>
+        </div>
+    </dialog>
+
+    <!-- Reminder to delete old data, shown when the program starts (see reminders.js). It can only be closed
+         with its buttons. -->
+    <dialog id="reminder-dialog" class="dialog reminder-dialog" aria-labelledby="reminder-dialog-title">
+        <h2 id="reminder-dialog-title" class="dialog-title">Delete student data you no longer need?</h2>
+        <p class="reminder-text">It has been more than <b id="reminder-after"></b> since you last added an assignment
+            to the courses below. Delete the assignments you no longer need from your PC.</p>
+        <div id="reminder-list" class="reminder-list"></div>
+        <p id="reminder-error" class="dialog-error" role="alert" hidden></p>
+        <div class="reminder-buttons">
+            <button id="reminder-settings" class="pill-button" type="button">Change reminder settings</button>
+            <div class="split-button">
+                <button id="reminder-snooze" class="pill-button split-main" type="button"
+                        title="Do not remind me about these assignments until the program is started again">Snooze once</button>
+                <button id="reminder-snooze-more" class="pill-button split-toggle" type="button" aria-haspopup="menu"
+                        aria-expanded="false" aria-controls="reminder-snooze-menu" title="Snooze longer">
+                    <svg class="icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M459-381 314-526q-3-3-4.5-6.5T308-540q0-8 5.5-14t14.5-6h304q9 0 14.5 6t5.5 14q0 2-6 14L501-381q-5 5-10 7t-11 2q-6 0-11-2t-10-7Z"/></svg>
+                    <span class="visually-hidden">More snooze options</span>
+                </button>
+                <div id="reminder-snooze-menu" class="split-menu" role="menu" hidden>
+                    <button class="split-menu-item" type="button" role="menuitem" data-duration="1_week">Snooze for 1 week</button>
+                    <button class="split-menu-item" type="button" role="menuitem" data-duration="1_month">Snooze for 1 month</button>
+                </div>
+            </div>
+            <button id="reminder-delete" class="pill-button danger" type="button">Delete selected</button>
+        </div>
+    </dialog>
 {% endblock %}
 
 {% block scripts %}
+    <script src="/static/javascript/settings.js"></script>
     <script src="/static/javascript/landing.js"></script>
+    <script src="/static/javascript/reminders.js"></script>
 {% endblock %}

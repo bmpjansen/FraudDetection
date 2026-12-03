@@ -598,8 +598,8 @@
             state.pulseCheckedFor = key;
             const viaList = key === state.openedViaList;
             state.openedViaList = null;
+            ui.otherFlagged.classList.remove("is-pulsing");   // stops a pulse of the previous answer
             if (studentFlagCount(answer) > 0 && !flagged && !viaList) {
-                ui.otherFlagged.classList.remove("is-pulsing");
                 void ui.otherFlagged.offsetWidth; // restart the animation
                 ui.otherFlagged.classList.add("is-pulsing");
             }
@@ -991,6 +991,11 @@
         const summary = state.answers[index];
         if (!summary) return;
         const requestId = ++state.requestId;
+        // another student answer: a pulse that is still playing stops right away (the new answer decides
+        // for itself whether it pulses, see renderFlag)
+        if (state.answer && answerKey(state.answer) !== answerKey(summary)) {
+            ui.otherFlagged.classList.remove("is-pulsing");
+        }
         state.targetIndex = index;
         renderStudentNav();
         const url = `/api/answers/${summary.assignment_id}/${summary.exercise_id}/${summary.question_id}/` +
@@ -1072,6 +1077,30 @@
         }
         await loadAnswer(index, 1);
     }
+
+    // ---------------------------------------------------------------- layout of the buttons under the snapshots
+
+    // "Jump to largest edit" | the arrows | flag and To ANS: on one line while they fit (app.css moves the
+    // arrows off the middle only as far as needed). When they do not fit, the arrows go on a line of their
+    // own and the other buttons together on the line below ("is-stacked").
+    (function () {
+        const controls = document.querySelector(".av-controls");
+        if (!controls || !window.ResizeObserver) return;
+        const parts = [".av-jump", ".av-snapshot-nav", ".av-controls-right"].map((s) => controls.querySelector(s));
+
+        function fit() {
+            const wasStacked = controls.classList.contains("is-stacked");
+            controls.classList.remove("is-stacked");   // measured on one line; no paint happens in between
+            const gap = parseFloat(getComputedStyle(controls).columnGap) || 0;
+            const needed = parts.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0) + 2 * gap;
+            const stacked = needed > controls.clientWidth + 0.5;
+            controls.classList.toggle("is-stacked", stacked);
+            if (stacked !== wasStacked) document.body.offsetHeight;   // layout once more with the new class
+        }
+
+        new ResizeObserver(fit).observe(controls);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    })();
 
     init();
 })();

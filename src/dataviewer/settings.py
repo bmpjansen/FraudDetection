@@ -3,7 +3,7 @@ The user's settings (the settings pop-up on the landing page) and the reminders 
 
 Settings are stored in <user_dir>/settings.json, snoozed reminders in <user_dir>/reminders.json:
 
-    settings.json   {"reminder_after": "3_months", "remember_api_key": true, "dark_mode": false,
+    settings.json   {"reminder_after": "3_months", "remember_api_key": false, "dark_mode": false,
                      "highlight_colors": "standard", "course_sort": "first_added_desc",
                      "assignment_sort": "name_asc"}
     reminders.json  {"snoozed_until": {"<assignment id>": "<ISO time>"}}
@@ -44,7 +44,7 @@ SNOOZE_OPTIONS = {"session": None, "1_week": (0, 7), "1_month": (1, 0)}   # (mon
 
 DEFAULTS = {
     "reminder_after": "3_months",
-    "remember_api_key": True,
+    "remember_api_key": False,
     "dark_mode": False,
     "highlight_colors": "standard",
     "course_sort": "first_added_desc",

@@ -39,17 +39,25 @@ independent of each other. The old endpoints in routes.py keep working for the c
     DELETE /api/retrievals/<assignment>
         Forget a finished retrieval (after its message was read).
 
-    POST /api/assignments/<assignment>/retry
-        "Try again" on an incomplete assignment (see retrieval.retry): 202 when started,
-        409 with code "retry_failed" when none of the remembered API keys works.
+    POST /api/log/open
+        Open the program's current log file in the program the computer uses for it (e.g. Notepad).
+
+    POST /api/retrievals/<assignment>/pause
+    POST /api/retrievals/<assignment>/resume
+        Pause or continue loading an assignment. Returns the retrieval.
+
+    POST /api/assignments/<assignment>/retry   {"api_key": "..."} (optional)
+        "Resume" on an incomplete assignment (see retrieval.retry): 202 when started,
+        409 with code "retry_failed" when no key was given and no remembered API key works.
 
     GET /api/ans-key
-        The API key Ans most recently accepted (filled into the Add pop-up), or null.
+        The API key Ans most recently accepted (filled into the Add pop-up), or null; "any_stored" says
+        whether any key is stored (also those of assignments that are not completely fetched).
 
     GET /api/settings
     PUT /api/settings   {"<setting>": <value>, ...}
         The settings of the settings pop-up (see settings.py). PUT changes the given ones and returns
-        all of them; turning "remember_api_key" off also removes the remembered key.
+        all of them; turning "remember_api_key" off also removes all stored API keys.
 
     GET /api/reminders
         The courses whose last assignment was added longer ago than the "reminder_after" setting, with
@@ -59,6 +67,10 @@ independent of each other. The old endpoints in routes.py keep working for the c
         Do not remind about these assignments for this run of the program, a week or a month.
 """
 import logging
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 from flask import Blueprint, jsonify, request
 
@@ -153,7 +165,16 @@ def answer(assignment_id: int, exercise_id: int, question_id: int, response_id: 
 @api_routes.route("/api/assignments/<int:assignment_id>", methods=["DELETE"])
 def delete_assignment(assignment_id: int):
     if retrieval.is_active(assignment_id):
-        return _error("This assignment is being fetched right now. Wait until it is done.", 409)
+        # A paused assignment can be deleted: stop loading it first. Otherwise wait until it is done.
+        try:
+            retrieval.cancel(assignment_id)
+        except retrieval.RetrievalError as e:
+            if e.code == "not_running":
+                pass   # it finished meanwhile
+            elif e.status == 409:
+                return _error("This assignment is being fetched right now. Pause it or wait until it is done.", 409)
+            else:
+                return jsonify(e.to_json()), e.status
     try:
         out = store.delete_assignment(assignment_id)
     except KeyError as e:
@@ -254,22 +275,73 @@ def dismiss_retrieval(assignment_id: int):
     return jsonify({"retrievals": retrieval.get_retrievals()}), 200
 
 
+def _log_file() -> Path | None:
+    """
+    The file the program logs to (app.py sets it up with logging.basicConfig), or None.
+    """
+    for handler in logging.getLogger().handlers:
+        name = getattr(handler, "baseFilename", None)
+        if name and Path(name).is_file():
+            return Path(name)
+    return None
+
+
+@api_routes.route("/api/log/open", methods=["POST"])
+def open_log():
+    # The program runs on this computer, so it can open the file for the user.
+    path = _log_file()
+    if path is None:
+        return _error("The program does not write a log file.", 404)
+    try:
+        for handler in logging.getLogger().handlers:
+            handler.flush()
+        if sys.platform.startswith("win"):
+            os.startfile(str(path))
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(path)])
+        else:
+            subprocess.Popen(["xdg-open", str(path)])
+    except Exception as e:
+        logger.warning(f"Could not open the log file: {e}")
+        return _error(f"Could not open the log file ({e}). You can find it at {path}.", 500)
+    return jsonify({"opened": True, "path": str(path)}), 200
+
+
+@api_routes.route("/api/retrievals/<int:assignment_id>/pause", methods=["POST"])
+def pause_retrieval(assignment_id: int):
+    try:
+        out = retrieval.pause(assignment_id)
+    except retrieval.RetrievalError as e:
+        return jsonify(e.to_json()), e.status
+    return jsonify({"retrieval": out}), 200
+
+
+@api_routes.route("/api/retrievals/<int:assignment_id>/resume", methods=["POST"])
+def unpause_retrieval(assignment_id: int):
+    try:
+        out = retrieval.unpause(assignment_id)
+    except retrieval.RetrievalError as e:
+        return jsonify(e.to_json()), e.status
+    return jsonify({"retrieval": out}), 200
+
+
 @api_routes.route("/api/assignments/<int:assignment_id>/retry", methods=["POST"])
 def retry_assignment(assignment_id: int):
+    data = request.get_json(silent=True) or {}
     try:
-        out = retrieval.retry(assignment_id)
+        out = retrieval.retry(assignment_id, str(data.get("api_key") or "") or None)
     except retrieval.RetrievalError as e:
         return jsonify(e.to_json()), e.status
     except Exception as e:
         logger.exception(e)
-        return _error(f"Could not try again: {e}", 500)
+        return _error(f"Could not resume: {e}", 500)
     return jsonify({"retrieval": out}), 202
 
 
 @api_routes.route("/api/ans-key", methods=["GET"])
 def ans_key():
     # only for this computer: the program runs locally and the page is served to localhost
-    return jsonify({"api_key": ans_keys.last_successful()}), 200
+    return jsonify({"api_key": ans_keys.last_successful(), "any_stored": ans_keys.has_stored_keys()}), 200
 
 
 @api_routes.route("/api/settings", methods=["GET"])
@@ -287,7 +359,7 @@ def put_settings():
     except ValueError as e:
         return _error(str(e), 400)
     if data.get("remember_api_key") is False:
-        ans_keys.forget_last_successful()
+        ans_keys.forget_all()
     return jsonify(out), 200
 
 

@@ -149,6 +149,63 @@
         return nodes;
     }
 
+    // Shows or hides `node` (the assignments of a course, the parts of an assignment or exercise) by sliding
+    // it down from / up into the row above it. The rows below move along. done(open) is called once it is
+    // fully shown or hidden. Clicking again while it slides turns it around. along(timing, open), when
+    // given, starts animations of other elements that should run in step (they are turned around and
+    // removed along with this one).
+    const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : {matches: false};
+
+    function slide(node, open, done, along) {
+        const running = node._slide;
+        if (running) {
+            if (running.open !== open) {
+                running.open = open;
+                running.animation.reverse();
+                running.along.forEach(function (a) { a.reverse(); });
+            }
+            return;
+        }
+        if (node.hidden === !open) {
+            if (done) done(open);
+            return;
+        }
+        node.hidden = false;
+        const height = node.getBoundingClientRect().height;
+        if (reducedMotion.matches || !node.animate || height === 0) {
+            node.hidden = !open;
+            if (done) done(open);
+            return;
+        }
+        const marginBottom = parseFloat(getComputedStyle(node).marginBottom) || 0;
+        // hidden: moved up by its own height and cut off at the top of where it belongs, while a negative
+        // margin pulls the rows below it up; the sides and bottom are not cut, for the shadows of cards.
+        // It is moved with `top`, not `transform`: a transform may be animated by the graphics card ahead of
+        // the cut-off, which then showed it over the title above for a frame.
+        const hidden = {
+            top: (-height) + "px",
+            marginBottom: (marginBottom - height) + "px",
+            clipPath: "inset(" + height + "px -40px -40px -40px)",
+        };
+        const shown = {top: "0px", marginBottom: marginBottom + "px", clipPath: "inset(0px -40px -40px -40px)"};
+        const timing = {
+            duration: Math.round(Math.min(380, 170 + height * 0.2)),
+            easing: "cubic-bezier(.25, .8, .35, 1)",
+            fill: "forwards",
+        };
+        node.style.position = "relative";
+        const animation = node.animate(open ? [hidden, shown] : [shown, hidden], timing);
+        const state = node._slide = {animation: animation, open: open, along: along ? along(timing, open) : []};
+        animation.onfinish = function () {
+            node._slide = null;
+            node.hidden = !state.open;
+            if (done) done(state.open);
+            animation.cancel();
+            node.style.position = "";
+            state.along.forEach(function (a) { a.cancel(); });
+        };
+    }
+
     function toggleButton(key, label, small, onChange) {
         const button = el("button", "toggle" + (small ? " small" : ""));
         button.type = "button";
@@ -282,7 +339,7 @@
             children = el("ul");
             children.hidden = !expanded.has(key);
             exercise.questions.forEach(function (q) { children.append(renderQuestion(assignment, exercise, q)); });
-            label.append(toggleButton(key, exercise.name, true, function (open) { children.hidden = !open; }));
+            label.append(toggleButton(key, exercise.name, true, function (open) { slide(children, open); }));
         }
         const name = el("span", "tree-name", exercise.name);
         // clicking the name opens or closes it too
@@ -333,8 +390,8 @@
         actions.append(viewAnswersLink(answersUrl(assignment.id), "large", assignment.name));
 
         const toggle = toggleButton(key, assignment.name, false, function (open) {
-            tree.hidden = !open;
-            card.classList.toggle("open", open);
+            if (open) card.classList.add("open");   // the line under the header: right away when opening,
+            slide(tree, open, function (nowOpen) { card.classList.toggle("open", nowOpen); });   // at the end when closing
         });
         // clicking the name opens or closes the assignment too
         name.addEventListener("click", function () { toggle.click(); });
@@ -364,8 +421,8 @@
         const button = el("button", "incomplete-button");
         button.type = "button";
         button.title = assignment.incomplete_stage === "compute"
-            ? "The edit distances were not all computed: click to compute them again"
-            : "Not all answers were fetched from Ans: click to try again";
+            ? "The edit distances were not all computed: click to resume"
+            : "Not all answers were fetched from Ans: click to resume";
         button.setAttribute("aria-label", "Incomplete: " + assignment.name);
         button.append(svg(WARNING_ICON_ROUNDED), document.createTextNode("Incomplete"));
         button.addEventListener("click", function () { showIncomplete(assignment); });
@@ -396,6 +453,24 @@
         incompleteSection.hidden = courses.length === 0;
     }
 
+    // A collapsed course has a smaller gap below it. While its assignments slide, the gap changes along with
+    // them, so the courses below move smoothly into place: from the gap below the assignments of an open
+    // course to the gap below the title of a collapsed one (the title's own margin is still there while the
+    // assignments are shown).
+    function slideCourseGap(group, open, timing) {
+        const title = group.querySelector(".course-title");
+        const wasCollapsed = group.classList.contains("is-collapsed");
+        group.classList.remove("is-collapsed");
+        const openGap = parseFloat(getComputedStyle(group).marginBottom) || 0;
+        group.classList.add("is-collapsed");
+        const collapsedGap = parseFloat(getComputedStyle(group).marginBottom) || 0;
+        group.classList.toggle("is-collapsed", wasCollapsed);
+        const titleGap = title ? parseFloat(getComputedStyle(title).marginBottom) || 0 : 0;
+        const opened = {marginBottom: openGap + "px"};
+        const closed = {marginBottom: (collapsedGap - titleGap) + "px"};
+        return group.animate(open ? [closed, opened] : [opened, closed], timing);
+    }
+
     // A course with its assignments; a click on the course name (or its triangle) hides or shows them
     function renderCourse(course) {
         const group = el("section", "course-group");
@@ -413,8 +488,8 @@
         button.addEventListener("click", function () {
             const nowOpen = button.getAttribute("aria-expanded") !== "true";
             button.setAttribute("aria-expanded", String(nowOpen));
-            items.hidden = !nowOpen;
-            group.classList.toggle("is-collapsed", !nowOpen);
+            slide(items, nowOpen, function (open) { group.classList.toggle("is-collapsed", !open); },
+                function (timing, open) { return [slideCourseGap(group, open, timing)]; });
             if (nowOpen) collapsedCourses.delete(course.key); else collapsedCourses.add(course.key);
             saveCollapsedCourses();
         });
@@ -493,6 +568,7 @@
         deleteName.textContent = assignment.name;
         deleteError.hidden = true;
         deleteConfirm.disabled = false;
+        deleteConfirm.classList.remove("is-busy");
         deleteConfirm.textContent = "Delete";
         deleteDialog.showModal();
     }
@@ -501,7 +577,11 @@
         if (!pendingDelete) return;
         const assignment = pendingDelete;
         deleteConfirm.disabled = true;
-        deleteConfirm.textContent = "Deleting…";
+        // a spinner in the button while it is deleted (stopping a paused download can take a moment)
+        const spinner = svg(SPINNER_ICON);
+        spinner.classList.add("button-spinner");
+        deleteConfirm.replaceChildren(spinner, document.createTextNode("Deleting…"));
+        deleteConfirm.classList.add("is-busy");
         try {
             const response = await fetch("/api/assignments/" + encodeURIComponent(assignment.id), {method: "DELETE"});
             const data = await response.json().catch(function () { return null; });
@@ -517,6 +597,7 @@
             deleteError.textContent = "Could not delete it: " + e.message;
             deleteError.hidden = false;
             deleteConfirm.disabled = false;
+            deleteConfirm.classList.remove("is-busy");
             deleteConfirm.textContent = "Try again";
         }
     });
@@ -687,6 +768,11 @@
 
     const POLL_MS = 1500;
     const SPIN_MS = 1000;           // one turn of the spinner (animation: spin 1s in app.css)
+    const SLIDE_MS = 1400;          // one pass of the moving progress bar (animation: slide 1.4s in app.css)
+    const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13" stroke="currentColor" ' +
+        'stroke-width="3.4" stroke-linecap="round"/></svg>';
+    const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.6v12.8q0 1.1 1 .6l10-6.4q.8-.6 0-1.2' +
+        'l-10-6.4q-1-.5-1 .6z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
     const SPINNER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" ' +
         'stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="42 100"/></svg>';
     const ERROR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" ' +
@@ -732,6 +818,12 @@
         }
     }
 
+    function detailText(r) {
+        if (r.pausing) return "Pausing… (finishing the current step first)";
+        if (r.paused) return "Paused · " + phaseText(r);
+        return phaseText(r);
+    }
+
     async function dismissRetrieval(assignmentId) {
         try {
             await fetch("/api/retrievals/" + encodeURIComponent(assignmentId), {method: "DELETE"});
@@ -743,61 +835,188 @@
         updateRetrievalGroup();
     }
 
-    function renderRetrieval(r) {
-        const card = el("section", "card retrieval-card");
+    // Pause or continue loading an assignment (the button under the spinner)
+    async function togglePause(card, r) {
+        const button = card.querySelector(".retrieval-toggle");
+        if (button.disabled || card.classList.contains("is-pausing")) return;
+        button.disabled = true;
+        try {
+            const response = await fetch("/api/retrievals/" + encodeURIComponent(r.assignment_id) + "/" +
+                (card.classList.contains("is-paused") ? "resume" : "pause"), {method: "POST"});
+            const data = await response.json().catch(function () { return null; });
+            if (response.ok && data && data.retrieval && card.isConnected) updateRetrieval(card, data.retrieval);
+        } catch (e) {
+            // the next update shows how it is
+        } finally {
+            button.disabled = false;
+        }
+        clearTimeout(pollTimer);
+        pollTimer = setTimeout(poll, 300);
+    }
+
+    // What decides how a card is built; anything else is updated in place (see updateRetrieval)
+    function retrievalShape(r) {
+        return r.state === "running" ? "running" : r.state + "|" + (r.message || "");
+    }
+
+    // A card of an assignment that is being loaded: [spinner] name [Paused] [bin] time / [play/pause] bar + text.
+    // Built once and then updated in place, so its animations and the buttons under the mouse are not replaced
+    // every update.
+    function buildRunningCard(r) {
+        const card = el("section", "card retrieval-card is-running");
         card.dataset.retrievalId = r.assignment_id;
-        card.classList.add(r.state === "running" ? "is-running" : (r.state === "error" ? "is-error" : "is-done"));
+
+        const icon = svg(SPINNER_ICON);
+        icon.classList.add("retrieval-icon");
+        // Start the spinning where a spinner that never stopped would be (see also syncAnimations()).
+        icon.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";
 
         const header = el("div", "retrieval-header");
-        const icon = svg(r.state === "running" ? SPINNER_ICON : (r.state === "error" ? ERROR_ICON : WARNING_ICON));
+        const title = el("h3", "assignment-name retrieval-name");
+        title.append(el("span", "retrieval-verb"), document.createTextNode(r.name));
+        title.title = "Ans id " + r.assignment_id;
+
+        const tag = el("span", "paused-tag");
+        tag.append(svg(PAUSE_ICON), document.createTextNode("Paused"));
+
+        const bin = el("button", "icon-button delete-button retrieval-delete");
+        bin.type = "button";
+        bin.title = "Stop loading and delete this assignment";
+        bin.setAttribute("aria-label", "Stop loading and delete " + r.name);
+        bin.append(svg(BIN_ICON));
+        bin.addEventListener("click", function () { askDelete({id: r.assignment_id, name: r.name}); });
+
+        const time = el("span", "retrieval-time");
+        // name and "Paused" on the left, the bin and the timer on the right
+        header.append(title, tag, el("span", "retrieval-spacer"), bin, time);
+
+        const toggle = el("button", "retrieval-toggle");
+        toggle.type = "button";
+        toggle.addEventListener("click", function () { togglePause(card, r); });
+
+        const bar = el("div", "progress");
+        bar.setAttribute("role", "progressbar");
+        bar.setAttribute("aria-label", "Progress of " + r.name);
+        const fill = el("div", "progress-fill");
+        // like the spinner: the moving bar continues where it would have been
+        fill.style.animationDelay = -(performance.now() % SLIDE_MS) + "ms";
+        bar.append(fill);
+
+        const detail = el("p", "retrieval-detail");
+        card.append(icon, header, toggle, bar, detail);
+        updateRetrieval(card, r);
+        return card;
+    }
+
+    // Running: spinner + pause button. Pausing (a request or computation still finishing): grey spinner +
+    // greyed-out pause button. Paused: no spinner, a play button, "Paused" next to the name and a bin.
+    function updateRetrieval(card, r) {
+        const pausing = !!(r.paused && r.pausing);
+        const paused = !!r.paused && !pausing;
+        card.classList.toggle("is-paused", paused);
+        card.classList.toggle("is-pausing", pausing);
+
+        const verb = r.kind === "compute" ? "Computing " : (r.resume ? "Resuming " : (r.overwrite ? "Re-fetching " : "Adding "));
+        const verbEl = card.querySelector(".retrieval-verb");
+        if (verbEl.textContent !== verb) verbEl.textContent = verb;
+        card.querySelector(".paused-tag").hidden = !paused;
+        card.querySelector(".retrieval-delete").hidden = !paused;
+
+        // The timer counts on by itself every second while it runs (tickTimers); it stands still while paused.
+        const time = card.querySelector(".retrieval-time");
+        if (r.paused) {
+            timerStarts.delete(r.assignment_id);   // after continuing, the start moves on by the paused time
+            delete time.dataset.startedAt;
+            time.textContent = formatElapsed(Math.floor(r.elapsed || 0));
+        } else {
+            // the earliest estimate of the start, so the timer never jumps back by the delay of an update
+            const startedAt = Math.min(timerStarts.get(r.assignment_id) || Infinity, Date.now() - (r.elapsed || 0) * 1000);
+            timerStarts.set(r.assignment_id, startedAt);
+            time.dataset.startedAt = String(startedAt);
+            time.textContent = formatElapsed(Math.floor((Date.now() - startedAt) / 1000));
+        }
+
+        const toggle = card.querySelector(".retrieval-toggle");
+        const label = paused ? "Continue loading " + r.name : (pausing ? "Pausing " + r.name + "…" : "Pause loading " + r.name);
+        if (toggle.getAttribute("aria-label") !== label) {
+            toggle.replaceChildren(svg(paused ? PLAY_ICON : PAUSE_ICON));
+            toggle.setAttribute("aria-label", label);
+            toggle.title = paused ? "Continue" : (pausing ? "Pausing…" : "Pause");
+        }
+        if (pausing) toggle.setAttribute("aria-disabled", "true"); else toggle.removeAttribute("aria-disabled");
+
+        const bar = card.querySelector(".progress");
+        const fill = bar.querySelector(".progress-fill");
+        const indeterminate = r.fraction === null || r.fraction === undefined;
+        bar.classList.toggle("indeterminate", indeterminate);
+        if (indeterminate) {
+            fill.style.width = "";
+            ["aria-valuemin", "aria-valuemax", "aria-valuenow"].forEach(function (a) { bar.removeAttribute(a); });
+        } else {
+            const pct = Math.round(r.fraction * 100);
+            fill.style.width = pct + "%";
+            bar.setAttribute("aria-valuemin", "0");
+            bar.setAttribute("aria-valuemax", "100");
+            bar.setAttribute("aria-valuenow", String(pct));
+        }
+
+        const detail = card.querySelector(".retrieval-detail");
+        const text = detailText(r);
+        if (detail.textContent !== text) detail.textContent = text;
+    }
+
+    // A card of a retrieval that finished with a message (an error, or a warning such as failed requests)
+    function buildFinishedCard(r) {
+        const card = el("section", "card retrieval-card");
+        card.dataset.retrievalId = r.assignment_id;
+        card.classList.add(r.state === "error" ? "is-error" : "is-done");
+
+        const header = el("div", "retrieval-header");
+        const icon = svg(r.state === "error" ? ERROR_ICON : WARNING_ICON);
         icon.classList.add("retrieval-icon");
-        // The cards are rebuilt at every update. Start the spinning where a spinner that never
-        // stopped would be, so it turns smoothly instead of jumping back every update.
-        icon.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";   // see also syncSpinners()
 
         const title = el("h3", "assignment-name retrieval-name");
-        if (r.state === "running") {
-            title.append(el("span", "retrieval-verb",
-                r.kind === "compute" ? "Computing " : (r.overwrite ? "Re-fetching " : "Adding ")));
-        }
         title.append(document.createTextNode(r.name));
         title.title = "Ans id " + r.assignment_id;
         header.append(icon, title);
 
-        if (r.state === "running") {
-            // the earliest estimate of the start, so the timer never jumps back by the delay of an update
-            const startedAt = Math.min(timerStarts.get(r.assignment_id) || Infinity, Date.now() - (r.elapsed || 0) * 1000);
-            timerStarts.set(r.assignment_id, startedAt);
-            const time = el("span", "retrieval-time", formatElapsed(Math.floor((Date.now() - startedAt) / 1000)));
-            time.dataset.startedAt = String(startedAt);   // see tickTimers()
-            header.append(time);
-            card.append(header);
+        const actions = el("div", "retrieval-actions");
+        const detail = el("p", "retrieval-detail", r.message || (r.state === "error" ? "Fetching failed." : ""));
 
-            const bar = el("div", "progress");
-            bar.setAttribute("role", "progressbar");
-            bar.setAttribute("aria-label", "Progress of " + r.name);
-            const fill = el("div", "progress-fill");
-            if (r.fraction === null || r.fraction === undefined) {
-                bar.classList.add("indeterminate");
-            } else {
-                const pct = Math.round(r.fraction * 100);
-                fill.style.width = pct + "%";
-                bar.setAttribute("aria-valuemin", "0");
-                bar.setAttribute("aria-valuemax", "100");
-                bar.setAttribute("aria-valuenow", String(pct));
-            }
-            bar.append(fill);
-
-            const detail = el("p", "retrieval-detail", phaseText(r));
-            card.append(bar, detail);
+        if (r.warning === "failed_requests") {
+            // Finished, but requests to Ans failed: look in the log, fetch it again, or ignore the warning
+            const log = el("button", "pill-button small", "Open log");
+            log.type = "button";
+            log.title = "Open the log file of the program, which lists the requests that failed";
+            log.addEventListener("click", async function () {
+                log.disabled = true;
+                try {
+                    const response = await fetch("/api/log/open", {method: "POST"});
+                    const data = await response.json().catch(function () { return null; });
+                    if (!response.ok) throw new Error((data && data.error) || ("The server answered " + response.status + "."));
+                } catch (e) {
+                    detail.textContent = (r.message || "") + " " + e.message;
+                } finally {
+                    log.disabled = false;
+                }
+            });
+            const refetch = el("button", "pill-button small", "Fetch again");
+            refetch.type = "button";
+            refetch.title = "Fetch the whole assignment from Ans again, from scratch";
+            refetch.addEventListener("click", function () { openAddDialog(String(r.assignment_id), true); });
+            const ignore = el("button", "pill-button small", "Ignore warning");
+            ignore.type = "button";
+            ignore.title = "Hide this warning (for example after checking in the log that nothing important is missing)";
+            ignore.addEventListener("click", function () { dismissRetrieval(r.assignment_id); });
+            actions.append(log, refetch, ignore);
+            header.append(actions);
+            card.append(header, detail);
             return card;
         }
 
-        // finished with a message (an error, or a warning such as failed requests)
         const ok = el("button", "pill-button small", r.state === "error" ? "Dismiss" : "OK");
         ok.type = "button";
         ok.addEventListener("click", function () { dismissRetrieval(r.assignment_id); });
-        const actions = el("div", "retrieval-actions");
         if (r.state === "error") {
             const retry = el("button", "pill-button small", "Try again");
             retry.type = "button";
@@ -809,21 +1028,21 @@
         }
         actions.append(ok);
         header.append(actions);
-        card.append(header, el("p", "retrieval-detail", r.message || (r.state === "error" ? "Fetching failed." : "")));
+        card.append(header, detail);
         return card;
     }
 
-    // Every spinner turns as if it started when the page opened, so a rebuilt card continues the
-    // turn of the card it replaces (exactly, where the browser supports it; else within a frame).
-    function syncSpinners() {
-        retrievalList.querySelectorAll(".is-running .retrieval-icon").forEach(function (icon) {
-            if (!icon.getAnimations) return;
-            icon.getAnimations().forEach(function (animation) {
+    // Every spinner and moving bar runs as if it started when the page opened, so a new card continues
+    // where the one it replaces was (exactly, where the browser supports it; else within a frame).
+    function syncAnimations() {
+        retrievalList.querySelectorAll(".is-running .retrieval-icon, .is-running .progress-fill").forEach(function (node) {
+            if (!node.getAnimations) return;
+            node.getAnimations().forEach(function (animation) {
                 try {
                     animation.startTime = 0;
-                    icon.style.animationDelay = "";
+                    node.style.animationDelay = "";
                 } catch (e) {
-                    // keep the delay set in renderRetrieval()
+                    // keep the delay set when the card was built
                 }
             });
         });
@@ -837,14 +1056,35 @@
     }
 
     // Show the retrievals; reloads the tree when one finished, and polls while any is running.
+    // Cards that are already shown are updated in place (rebuilding them restarted their animations).
     function renderRetrievals(retrievals) {
         // Done without anything to say: the assignment itself now shows up in the list.
         const shown = retrievals.filter(function (r) { return r.state === "running" || r.message; });
 
-        retrievalList.replaceChildren();
-        shown.forEach(function (r) { retrievalList.append(renderRetrieval(r)); });
+        const existing = new Map();
+        retrievalList.querySelectorAll(".retrieval-card").forEach(function (card) {
+            existing.set(card.dataset.retrievalId, card);
+        });
+        const cards = shown.map(function (r) {
+            const id = String(r.assignment_id);
+            let card = existing.get(id);
+            const shape = retrievalShape(r);
+            if (card && card.dataset.shape === shape) {
+                if (r.state === "running") updateRetrieval(card, r);
+            } else {
+                card = r.state === "running" ? buildRunningCard(r) : buildFinishedCard(r);
+                card.dataset.shape = shape;
+            }
+            existing.delete(id);
+            return card;
+        });
+        existing.forEach(function (card) { card.remove(); });
+        // put them in order, only moving cards that are out of place (moving one restarts its animations)
+        cards.forEach(function (card, i) {
+            if (retrievalList.children[i] !== card) retrievalList.insertBefore(card, retrievalList.children[i] || null);
+        });
         updateRetrievalGroup();
-        syncSpinners();
+        syncAnimations();
 
         const nowRunning = new Set(retrievals.filter(function (r) { return r.state === "running"; })
             .map(function (r) { return r.assignment_id; }));
@@ -981,7 +1221,10 @@
         addForm.hidden = false;
     }
 
-    function openAddDialog(assignmentId) {
+    // overwrite: fetch it again from scratch without asking whether to overwrite ("Fetch again" on a warning)
+    let addOverwriteFor = null;   // the assignment id that is fetched again without asking
+    function openAddDialog(assignmentId, overwrite) {
+        addOverwriteFor = overwrite ? String(assignmentId) : null;
         clearAddErrors();
         showAddForm();
         // the explanations start closed every time
@@ -995,7 +1238,8 @@
         // empty every time, unless a "Try again" asks for a specific assignment
         addId.value = assignmentId !== undefined ? assignmentId : "";
         addSubmit.disabled = false;
-        addSubmit.textContent = "Add";
+        addSubmit.textContent = addOverwriteFor ? "Fetch again" : "Add";
+        document.getElementById("add-dialog-title").textContent = addOverwriteFor ? "Fetch assignment again" : "Add assignment";
         addDialog.showModal();
         fitKeyField();
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitKeyField);
@@ -1045,7 +1289,8 @@
             const response = await fetch("/api/retrievals", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({api_key: apiKey, assignment_id: Number(assignmentId), overwrite: !!overwrite}),
+                body: JSON.stringify({api_key: apiKey, assignment_id: Number(assignmentId),
+                    overwrite: !!overwrite || assignmentId === addOverwriteFor}),
             });
             const data = await response.json().catch(function () { return null; });
 
@@ -1147,9 +1392,12 @@
     const incompleteTitle = document.getElementById("incomplete-dialog-title");
     const incompleteName = document.getElementById("incomplete-name");
     const incompleteAsk = document.getElementById("incomplete-ask");
-    const incompleteFailed = document.getElementById("incomplete-failed");
     const incompleteError = document.getElementById("incomplete-error");
     const incompleteRetry = document.getElementById("incomplete-retry");
+    const incompleteKeyForm = document.getElementById("incomplete-key-form");
+    const incompleteKey = document.getElementById("incomplete-api-key");
+    const incompleteKeyError = document.getElementById("incomplete-api-key-error");
+    const incompleteKeySubmit = document.getElementById("incomplete-key-submit");
     let incompleteShown = null;   // the assignment the pop-up is about
 
     function showIncomplete(assignment) {
@@ -1160,20 +1408,53 @@
         document.getElementById("incomplete-text-fetch").hidden = compute;
         document.getElementById("incomplete-text-compute").hidden = !compute;
         incompleteAsk.hidden = false;
-        incompleteFailed.hidden = true;
+        incompleteKeyForm.hidden = true;
         incompleteError.hidden = true;
         incompleteRetry.disabled = false;
-        incompleteRetry.textContent = "Try again";
+        incompleteRetry.textContent = "Resume";
         incompleteDialog.showModal();
         incompleteRetry.focus();
     }
 
-    function showRetryFailed(assignmentId) {
-        incompleteTitle.textContent = "That didn't work...";
-        document.getElementById("incomplete-failed-id").textContent = String(assignmentId);
+    // No stored API key (or none that Ans still accepts): ask for one in the pop-up
+    function askIncompleteKey(hadKeys) {
+        incompleteKeyForm.querySelector("#incomplete-key-text").textContent = hadKeys
+            ? "The API key that was used before is no longer accepted by ANS. Fill in a valid API key to resume loading this assignment."
+            : "No API key is stored for this assignment. Fill in your ANS API key to resume loading it.";
         incompleteAsk.hidden = true;
-        incompleteFailed.hidden = false;
-        document.getElementById("incomplete-dialog-close").focus();
+        incompleteKeyForm.hidden = false;
+        incompleteKey.value = "";
+        setIncompleteKeyError(null);
+        incompleteKeySubmit.disabled = false;
+        incompleteKeySubmit.textContent = "Resume";
+        incompleteKey.focus();
+    }
+
+    function setIncompleteKeyError(message) {
+        incompleteKeyError.textContent = message || "";
+        incompleteKeyError.hidden = !message;
+        incompleteKey.classList.toggle("invalid", !!message);
+        if (message) incompleteKey.setAttribute("aria-invalid", "true"); else incompleteKey.removeAttribute("aria-invalid");
+    }
+
+    // Ask the program to resume; apiKey is undefined to use a stored key
+    async function resumeIncomplete(assignment, apiKey) {
+        const response = await fetch("/api/assignments/" + encodeURIComponent(assignment.id) + "/retry", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(apiKey ? {api_key: apiKey} : {}),
+        });
+        const data = await response.json().catch(function () { return null; });
+        return {response: response, data: data};
+    }
+
+    async function resumeStarted(data) {
+        incompleteDialog.close();
+        // the assignment moves to "In progress"
+        clearTimeout(pollTimer);
+        running.add(data.retrieval.assignment_id);
+        await poll();
+        await load();
     }
 
     incompleteRetry.addEventListener("click", async function () {
@@ -1183,29 +1464,53 @@
         incompleteRetry.disabled = true;
         incompleteRetry.textContent = assignment.incomplete_stage === "compute" ? "Starting…" : "Checking with Ans…";
         try {
-            const response = await fetch("/api/assignments/" + encodeURIComponent(assignment.id) + "/retry",
-                {method: "POST"});
-            const data = await response.json().catch(function () { return null; });
-            if (response.status === 409 && data && data.code === "retry_failed") {
-                if (incompleteShown === assignment) showRetryFailed(assignment.id);
+            const result = await resumeIncomplete(assignment);
+            const data = result.data;
+            if (result.response.status === 409 && data && data.code === "retry_failed") {
+                if (incompleteShown === assignment) askIncompleteKey(!!data.had_keys);
                 return;
             }
-            if (!response.ok) throw new Error((data && data.error) || ("The server answered " + response.status + "."));
-
-            incompleteDialog.close();
-            // the assignment moves to "In progress"
-            clearTimeout(pollTimer);
-            running.add(data.retrieval.assignment_id);
-            await poll();
-            await load();
+            if (!result.response.ok) throw new Error((data && data.error) || ("The server answered " + result.response.status + "."));
+            await resumeStarted(data);
         } catch (e) {
             incompleteError.textContent = e.message;
             incompleteError.hidden = false;
         } finally {
             incompleteRetry.disabled = false;
-            incompleteRetry.textContent = "Try again";
+            incompleteRetry.textContent = "Resume";
         }
     });
+
+    incompleteKeyForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        if (!incompleteShown || incompleteKeySubmit.disabled) return;
+        const assignment = incompleteShown;
+        const apiKey = incompleteKey.value.trim();
+        if (!apiKey) {
+            setIncompleteKeyError("Fill in your Ans API key.");
+            incompleteKey.focus();
+            return;
+        }
+        setIncompleteKeyError(null);
+        incompleteKeySubmit.disabled = true;
+        incompleteKeySubmit.textContent = "Checking with Ans…";
+        try {
+            const result = await resumeIncomplete(assignment, apiKey);
+            const data = result.data;
+            if (!result.response.ok) {
+                throw new Error((data && data.error) || ("The server answered " + result.response.status + "."));
+            }
+            incompleteKey.value = "";
+            await resumeStarted(data);
+        } catch (e) {
+            setIncompleteKeyError(e.message);
+            incompleteKey.focus();
+        } finally {
+            incompleteKeySubmit.disabled = false;
+            incompleteKeySubmit.textContent = "Resume";
+        }
+    });
+    incompleteKey.addEventListener("input", function () { setIncompleteKeyError(null); });
 
     document.getElementById("incomplete-dialog-close").addEventListener("click", function () { incompleteDialog.close(); });
     incompleteDialog.addEventListener("click", function (event) {
@@ -1215,7 +1520,10 @@
             event.clientY >= box.top && event.clientY <= box.bottom;
         if (!inside) incompleteDialog.close();
     });
-    incompleteDialog.addEventListener("close", function () { incompleteShown = null; });
+    incompleteDialog.addEventListener("close", function () {
+        incompleteShown = null;
+        incompleteKey.value = "";   // do not keep the key in the page
+    });
 
     load();
 })();

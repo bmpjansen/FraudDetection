@@ -6,9 +6,13 @@ The Ans API keys the program remembers, in <user_dir>/ans_keys.json:
       "assignments": {"<assignment id>": "<the key its last fetch used>"}
     }
 
-"last_successful" is filled into the Add pop-up. It is only stored while the setting "Remember API key"
-is on (settings.py); turning it off removes it. The key per assignment is kept while that
-assignment is not completely fetched, so "Try again" on an incomplete assignment can use it again;
+Keys are only stored while the setting "Remember API key" is on (settings.py, off by default). While it
+is off nothing is stored, not even for assignments that are being loaded at that moment, and turning it
+off removes every stored key (the last successful one and those per assignment). When the program
+starts with the setting off, any keys still in the file are removed as well.
+
+"last_successful" is filled into the Add pop-up. The key per assignment is kept while that
+assignment is not completely fetched, so an incomplete assignment can be loaded again with it;
 it is removed once the assignment was fetched completely, or deleted.
 
 The keys are stored as plain text on this computer (in the Data folder, like the answers), and are
@@ -61,12 +65,16 @@ def _write(data: dict):
 
 
 def last_successful() -> str | None:
+    if not settings.remember_api_key():
+        return None
     with _lock:
         key = _read().get("last_successful")
     return key if isinstance(key, str) and key else None
 
 
 def for_assignment(assignment_id: int) -> str | None:
+    if not settings.remember_api_key():
+        return None
     with _lock:
         key = (_read().get("assignments") or {}).get(str(assignment_id))
     return key if isinstance(key, str) and key else None
@@ -74,15 +82,15 @@ def for_assignment(assignment_id: int) -> str | None:
 
 def remember(assignment_id: int, api_key: str):
     """
-    Ans accepted `api_key` for this assignment: remember it for the assignment (until it is fetched
-    completely), and as the last successful key when the setting "Remember API key" is on.
+    Ans accepted `api_key` for this assignment: when the setting "Remember API key" is on, remember it
+    for the assignment (until it is fetched completely) and as the last successful key. When the
+    setting is off, nothing is stored.
     """
     with _lock:
+        if not settings.remember_api_key():
+            return
         data = _read()
-        if settings.remember_api_key():
-            data["last_successful"] = api_key
-        else:
-            data.pop("last_successful", None)
+        data["last_successful"] = api_key
         assignments = data.get("assignments")
         if not isinstance(assignments, dict):
             assignments = {}
@@ -103,12 +111,26 @@ def forget_assignment(assignment_id: int):
             _write(data)
 
 
-def forget_last_successful():
-    """
-    "Remember API key" was turned off: remove the remembered key.
-    """
+def has_stored_keys() -> bool:
+    """Whether any key is stored (the last successful one, or one for an assignment)."""
     with _lock:
         data = _read()
-        if "last_successful" in data:
-            del data["last_successful"]
-            _write(data)
+    assignments = data.get("assignments")
+    return bool(data.get("last_successful")) or (isinstance(assignments, dict) and any(assignments.values()))
+
+
+def forget_all():
+    """
+    "Remember API key" was turned off: remove every stored key, the last successful one and those
+    of the assignments that are not completely fetched (yet).
+    """
+    with _lock:
+        if _path is not None and _path.exists():
+            _write({})
+
+
+def forget_all_unless_remembered():
+    """At start-up: remove keys that are still stored while "Remember API key" is off."""
+    if not settings.remember_api_key() and has_stored_keys():
+        logger.info("Removing the stored API keys, because \"Remember API key\" is off.")
+        forget_all()

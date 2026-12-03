@@ -96,7 +96,8 @@
     reminderAfter.addEventListener("change", function () { save({reminder_after: reminderAfter.value}); });
     courseSort.addEventListener("change", function () { save({course_sort: courseSort.value}); });
     assignmentSort.addEventListener("change", function () { save({assignment_sort: assignmentSort.value}); });
-    // Turning it off removes the stored key: ask first, when there is one
+    // Turning it off removes all stored keys (also those of assignments that are loading or incomplete):
+    // ask first, when there is one
     const forgetDialog = document.getElementById("forget-key-dialog");
     let forgetConfirmed = false;
 
@@ -104,7 +105,7 @@
         try {
             const response = await fetch("/api/ans-key", {cache: "no-store"});
             const data = await response.json().catch(function () { return null; });
-            return !!(response.ok && data && data.api_key);
+            return !!(response.ok && data && (data.api_key || data.any_stored));
         } catch (e) {
             return true;   // not sure: better to ask
         }

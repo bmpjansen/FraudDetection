@@ -1,7 +1,7 @@
 import logging
 import os
 
-from flask import render_template, send_from_directory, jsonify, request, Blueprint
+from flask import render_template, send_from_directory, jsonify, request, Blueprint, current_app
 
 from src.dataviewer import responses, settings, store
 from src.dataviewer.api import api_routes
@@ -26,6 +26,12 @@ def inject_settings():
 @dv_routes.route('/static/<path:filename>')
 def static_files(filename):
     return send_from_directory(os.path.join(dv_routes.root_path, 'static'), filename)
+
+
+@dv_routes.route('/favicon.ico')
+def favicon():
+    # browsers that do not use the SVG icon linked in base.html ask for this one
+    return send_from_directory(current_app.static_folder, 'favicon.ico', mimetype='image/vnd.microsoft.icon')
 
 
 @dv_routes.route('/user/<path:filename>')

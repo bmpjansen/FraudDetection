@@ -186,6 +186,9 @@ a { color: var(--navy); }
 }
 .pill-button:hover, .pill-button:focus-visible { background: var(--pill-dark-hover); }
 .pill-button.danger { background: var(--danger); color: #fff; }
+/* "Deleting…" with a turning spinner */
+.pill-button.is-busy { display: inline-flex; align-items: center; gap: 6px; cursor: progress; }
+.button-spinner { width: 1.05em; height: 1.05em; flex: none; animation: spin 1s linear infinite; }
 .pill-button.danger:hover, .pill-button.danger:focus-visible { background: var(--flag-hover); }
 .pill-button:disabled { opacity: .6; cursor: default; }
 
@@ -325,6 +328,7 @@ a { color: var(--navy); }
 
 .tree li {
     position: relative;
+    display: flow-root;          /* while its parts slide up, it shrinks with them, and so does its line */
     padding-left: 29px;          /* from the line to the name */
 }
 
@@ -664,6 +668,69 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 }
 .progress.indeterminate .progress-fill { width: 30%; animation: slide 1.4s ease-in-out infinite; }
 
+/* A card of an assignment that is being loaded: the spinner with the play/pause button under it on the left,
+   the name, bar and text on the right (landing.js, buildRunningCard) */
+.retrieval-card.is-running {
+    display: grid;
+    grid-template-columns: 21.5px minmax(0, 1fr);
+    column-gap: 9px;
+    align-items: center;
+}
+.is-running .retrieval-icon { grid-column: 1; grid-row: 1; }
+.is-running .retrieval-header { grid-column: 2; grid-row: 1; min-height: 29px; }
+.is-running .retrieval-name { flex: 0 1 auto; min-width: 0; }
+.is-running .progress { grid-column: 2; grid-row: 2; margin-left: 0; }
+.is-running .retrieval-detail { grid-column: 2; grid-row: 3; margin-left: 0; }
+.retrieval-toggle {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    align-self: center;        /* centred on the bar + the text under it (the 9px above the bar is left out) */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 29px;
+    height: 29px;
+    margin: 9px 0 0 -3.75px;   /* 9px: the margin above the bar; -3.75px: centred under the spinner */
+    padding: 0;
+    border: 0;
+    border-radius: 6.5px;
+    background: transparent;
+    color: var(--text);        /* like the assignment name */
+    cursor: pointer;
+}
+.retrieval-toggle svg { width: 22px; height: 22px; }
+.retrieval-toggle:hover, .retrieval-toggle:focus-visible { background: var(--pill); outline: none; }
+.retrieval-toggle:disabled { cursor: progress; }
+/* pausing: a request or computation is still finishing; the pause button is greyed out meanwhile */
+.is-pausing .retrieval-toggle { color: var(--grey); cursor: default; }
+.is-pausing .retrieval-toggle:hover { background: transparent; }
+.is-pausing .retrieval-icon { color: var(--grey); }
+.retrieval-spacer { flex: 1 1 auto; }
+.retrieval-delete { flex: none; }
+.retrieval-delete[hidden], .paused-tag[hidden] { display: none; }
+
+/* Paused: no spinner, a yellow "Paused" tag next to the name, a grey bar */
+.paused-tag {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 21.5px;
+    padding: 0 9px 0 5px;
+    border-radius: 6.5px;
+    background: var(--warning-bg);
+    color: var(--warning);
+    font-size: 10pt;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.paused-tag svg { width: 14px; height: 14px; }
+.retrieval-card.is-paused { border-color: #e3cf7a; }
+.is-paused .retrieval-icon { visibility: hidden; animation: none; }
+.is-paused .progress-fill { background: var(--grey); }
+/* fully paused while it was looking up the questions (no progress known yet): an empty bar */
+.is-paused .progress.indeterminate .progress-fill { animation: none; visibility: hidden; }
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 
@@ -732,6 +799,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
     .retrieval-name { font-size: 12pt; }
     .retrieval-header { flex-wrap: wrap; }
     .retrieval-detail, .progress { margin-left: 0; }
+    .is-running .retrieval-header { flex-wrap: nowrap; }
 }
 
 /* =================================================================================================
@@ -1656,6 +1724,9 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 .course-triangle { width: 22px; height: 22px; margin: -3px 0; transition: transform .15s ease; }
 .course-toggle[aria-expanded="false"] .course-triangle { transform: rotate(-90deg); }
 .course-group.is-collapsed { margin-bottom: 9px; }
+/* the gap below a course is the course's own margin (not the last card's), so it can slide along when the
+   course is collapsed or opened (see slide() in landing.js) */
+.course-assignments > :last-child { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .course-triangle { transition: none; } }
 
 /* =================================================================================================
@@ -1697,6 +1768,7 @@ body.is-loading:not(.is-initial-loading) .av-pane { opacity: .55; }
 .setting-label-row { display: flex; align-items: center; gap: 5px; }
 .setting-label { display: block; font-size: 13pt; font-weight: 700; line-height: 1.25; }
 .setting-description { margin: 2px 0 8px; color: var(--label); font-size: 11pt; line-height: 1.35; }
+.setting-description-below { margin: 4px 0 0; padding-right: 55px; }   /* under a switch: not under the switch itself */
 .setting-help {
     margin: 7px 0 0;
     padding: 7px 10px;
@@ -2012,6 +2084,7 @@ body:not(.answer-page) .dialog .split-button .split-toggle { width: 29px; paddin
 [data-theme="dark"] .add-input { background: var(--background); }
 [data-theme="dark"] .retrieval-card.is-error { border-color: #7a3438; background: #2c1d1f; }
 [data-theme="dark"] .retrieval-card.is-done { border-color: #6e5d22; background: #2a261a; }
+[data-theme="dark"] .retrieval-card.is-paused { border-color: #6e5d22; }
 [data-theme="dark"] .incomplete-button:hover, [data-theme="dark"] .incomplete-button:focus-visible { background: #524520; }
 [data-theme="dark"] .ft-row:hover { background: #2c2c32; }
 [data-theme="dark"] .ft-row.is-current { background: #34343b; }

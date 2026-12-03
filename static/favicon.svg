@@ -1,0 +1,1242 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="42.439907mm"
+   height="42.439907mm"
+   viewBox="0 0 42.439908 42.439907"
+   version="1.1"
+   id="svg55437"
+   inkscape:version="1.2.1 (9c6d41e410, 2022-07-14)"
+   sodipodi:docname="favicon.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview55439"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     showgrid="false"
+     inkscape:zoom="2.8649832"
+     inkscape:cx="58.98813"
+     inkscape:cy="106.28335"
+     inkscape:window-width="2400"
+     inkscape:window-height="1411"
+     inkscape:window-x="2391"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs55434">
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect135629"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath173450">
+      <rect
+         style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+         id="rect173452"
+         width="508"
+         height="266.03851"
+         x="-292.57922"
+         y="-319.07288"
+         rx="3.7875066"
+         ry="3.7875066" />
+    </clipPath>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter178358"
+       x="-0.066130802"
+       y="-0.15281655"
+       width="1.1322616"
+       height="1.3693067">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood178348" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite178350" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur178352" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset178354" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite178356" />
+    </filter>
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect181632"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath173450-7">
+      <rect
+         style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+         id="rect173452-3"
+         width="508"
+         height="266.03851"
+         x="-292.57922"
+         y="-319.07288"
+         rx="3.7875066"
+         ry="3.7875066" />
+    </clipPath>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter178358-1"
+       x="-0.066130802"
+       y="-0.15281655"
+       width="1.1322616"
+       height="1.3693067">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood178348-5" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite178350-4" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur178352-1" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset178354-9" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite178356-5" />
+    </filter>
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect183757"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect10637"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath173450-5">
+      <rect
+         style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+         id="rect173452-0"
+         width="508"
+         height="266.03851"
+         x="-292.57922"
+         y="-319.07288"
+         rx="3.7875066"
+         ry="3.7875066" />
+    </clipPath>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter178358-9"
+       x="-0.066130802"
+       y="-0.15281655"
+       width="1.1322616"
+       height="1.3693067">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood178348-7" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite178350-5" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur178352-15" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset178354-7" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite178356-0" />
+    </filter>
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect10641"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect9270"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter38614"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood38604" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite38606" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur38608" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset38610" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite38612" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter60004"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood59994" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite59996" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur59998" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset60000" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite60002" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter60016"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood60006" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite60008" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur60010" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset60012" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite60014" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter60028"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood60018" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite60020" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur60022" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset60024" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite60026" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter42548"
+       x="-0.03654369"
+       y="-0.18325917"
+       width="1.0730875"
+       height="1.4428763">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood42538" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite42540" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur42542" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset42544" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite42546" />
+    </filter>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect94752" />
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect94754" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath33299">
+      <g
+         id="g33319"
+         style="stroke-width:0.999999"
+         transform="translate(240.34492)">
+        <rect
+           style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+           id="rect33301"
+           width="508"
+           height="266.03851"
+           x="232.01738"
+           y="-134.60344"
+           rx="3.7875066"
+           ry="3.7875066" />
+        <g
+           id="g33317"
+           style="stroke-width:0.999999">
+          <rect
+             style="fill:#ff9f72;fill-opacity:1;stroke:none;stroke-width:0.3;paint-order:stroke fill markers"
+             id="rect33303"
+             width="508"
+             height="3.8364563"
+             x="232.01738"
+             y="-134.60344"
+             rx="0"
+             ry="0" />
+          <rect
+             style="fill:#ff9f72;fill-opacity:1;stroke:none;stroke-width:0.25301;paint-order:stroke fill markers"
+             id="rect33305"
+             width="508"
+             height="7.6729169"
+             x="232.01738"
+             y="-138.4399"
+             rx="3.8364584"
+             ry="3.8364584" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 699.32602,-134.60344 h 3.04758"
+             id="path33307" />
+          <rect
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             id="rect33309"
+             width="2.1549606"
+             height="2.1549606"
+             x="714.82654"
+             y="-135.50131"
+             rx="0.39852354"
+             ry="0.39852354" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 717.51067,-134.02245 v -1.21428 a 0.79375,0.79375 45 0 0 -0.79375,-0.79375 h -1.21427"
+             id="path33311" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 733.17422,-133.36269 -2.80797,-2.808"
+             id="path33313" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 730.36623,-133.36271 2.808,-2.80797"
+             id="path33315" />
+        </g>
+      </g>
+    </clipPath>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect94756" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath35402">
+      <rect
+         style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+         id="rect35404"
+         width="508"
+         height="266.03851"
+         x="-8.3275318"
+         y="-134.60344"
+         rx="3.7875066"
+         ry="3.7875066" />
+    </clipPath>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect94758" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect94762"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter38614-4"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood38604-5" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite38606-7" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur38608-7" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset38610-4" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite38612-9" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter61688"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood61678" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite61680" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur61682" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset61684" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite61686" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter61700"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood61690" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite61692" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur61694" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset61696" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite61698" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter61712"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood61702" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite61704" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur61706" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset61708" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite61710" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter42548-5"
+       x="-0.03654369"
+       y="-0.18325917"
+       width="1.0730875"
+       height="1.4428763">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood42538-2" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite42540-3" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur42542-3" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset42544-9" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite42546-7" />
+    </filter>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect56984" />
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect56986" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath33299-7">
+      <g
+         id="g33319-8"
+         style="stroke-width:0.999999"
+         transform="translate(240.34492)">
+        <rect
+           style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+           id="rect33301-8"
+           width="508"
+           height="266.03851"
+           x="232.01738"
+           y="-134.60344"
+           rx="3.7875066"
+           ry="3.7875066" />
+        <g
+           id="g33317-2"
+           style="stroke-width:0.999999">
+          <rect
+             style="fill:#ff9f72;fill-opacity:1;stroke:none;stroke-width:0.3;paint-order:stroke fill markers"
+             id="rect33303-4"
+             width="508"
+             height="3.8364563"
+             x="232.01738"
+             y="-134.60344"
+             rx="0"
+             ry="0" />
+          <rect
+             style="fill:#ff9f72;fill-opacity:1;stroke:none;stroke-width:0.25301;paint-order:stroke fill markers"
+             id="rect33305-4"
+             width="508"
+             height="7.6729169"
+             x="232.01738"
+             y="-138.4399"
+             rx="3.8364584"
+             ry="3.8364584" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 699.32602,-134.60344 h 3.04758"
+             id="path33307-4" />
+          <rect
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             id="rect33309-8"
+             width="2.1549606"
+             height="2.1549606"
+             x="714.82654"
+             y="-135.50131"
+             rx="0.39852354"
+             ry="0.39852354" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 717.51067,-134.02245 v -1.21428 a 0.79375,0.79375 45 0 0 -0.79375,-0.79375 h -1.21427"
+             id="path33311-6" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 733.17422,-133.36269 -2.80797,-2.808"
+             id="path33313-3" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 730.36623,-133.36271 2.808,-2.80797"
+             id="path33315-5" />
+        </g>
+      </g>
+    </clipPath>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect56988" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath35402-4">
+      <rect
+         style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+         id="rect35404-4"
+         width="508"
+         height="266.03851"
+         x="-8.3275318"
+         y="-134.60344"
+         rx="3.7875066"
+         ry="3.7875066" />
+    </clipPath>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect56990" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect114742"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect114732" />
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect114734" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath33299-6">
+      <g
+         id="g33319-2"
+         style="stroke-width:0.999999"
+         transform="translate(240.34492)">
+        <rect
+           style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+           id="rect33301-6"
+           width="508"
+           height="266.03851"
+           x="232.01738"
+           y="-134.60344"
+           rx="3.7875066"
+           ry="3.7875066" />
+        <g
+           id="g33317-6"
+           style="stroke-width:0.999999">
+          <rect
+             style="fill:#ff9f72;fill-opacity:1;stroke:none;stroke-width:0.3;paint-order:stroke fill markers"
+             id="rect33303-41"
+             width="508"
+             height="3.8364563"
+             x="232.01738"
+             y="-134.60344"
+             rx="0"
+             ry="0" />
+          <rect
+             style="fill:#ff9f72;fill-opacity:1;stroke:none;stroke-width:0.25301;paint-order:stroke fill markers"
+             id="rect33305-3"
+             width="508"
+             height="7.6729169"
+             x="232.01738"
+             y="-138.4399"
+             rx="3.8364584"
+             ry="3.8364584" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 699.32602,-134.60344 h 3.04758"
+             id="path33307-9" />
+          <rect
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             id="rect33309-3"
+             width="2.1549606"
+             height="2.1549606"
+             x="714.82654"
+             y="-135.50131"
+             rx="0.39852354"
+             ry="0.39852354" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 717.51067,-134.02245 v -1.21428 a 0.79375,0.79375 45 0 0 -0.79375,-0.79375 h -1.21427"
+             id="path33311-4" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 733.17422,-133.36269 -2.80797,-2.808"
+             id="path33313-2" />
+          <path
+             style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.399999;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+             d="m 730.36623,-133.36271 2.808,-2.80797"
+             id="path33315-1" />
+        </g>
+      </g>
+    </clipPath>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect114736" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath35402-1">
+      <rect
+         style="fill:#f3f3f3;fill-opacity:1;stroke:none;stroke-width:1.47903;paint-order:stroke fill markers"
+         id="rect35404-0"
+         width="508"
+         height="266.03851"
+         x="-8.3275318"
+         y="-134.60344"
+         rx="3.7875066"
+         ry="3.7875066" />
+    </clipPath>
+    <rect
+       x="959.16797"
+       y="-307.15714"
+       width="847.47443"
+       height="544.5058"
+       id="rect114738" />
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter38614-1"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood38604-8" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite38606-8" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur38608-2" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset38610-8" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite38612-8" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter63857"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood63847" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite63849" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur63851" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset63853" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite63855" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter63869"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood63859" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite63861" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur63863" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset63865" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite63867" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter63881"
+       x="-0.14630429"
+       y="-0.14630429"
+       width="1.2926086"
+       height="1.3535687">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood63871" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite63873" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur63875" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset63877" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite63879" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       inkscape:label="Drop Shadow"
+       id="filter42548-8"
+       x="-0.03654369"
+       y="-0.18325917"
+       width="1.0730875"
+       height="1.4428763">
+      <feFlood
+         flood-opacity="0.25098"
+         flood-color="rgb(0,0,0)"
+         result="flood"
+         id="feFlood42538-5" />
+      <feComposite
+         in="flood"
+         in2="SourceGraphic"
+         operator="in"
+         result="composite1"
+         id="feComposite42540-8" />
+      <feGaussianBlur
+         in="composite1"
+         stdDeviation="1"
+         result="blur"
+         id="feGaussianBlur42542-2" />
+      <feOffset
+         dx="2.77556e-17"
+         dy="1"
+         result="offset"
+         id="feOffset42544-3" />
+      <feComposite
+         in="SourceGraphic"
+         in2="offset"
+         operator="over"
+         result="composite2"
+         id="feComposite42546-4" />
+    </filter>
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect114742-2"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0.79375,0,1 @ F,0,0,1,0,0,0,1"
+       unit="px"
+       method="auto"
+       mode="F"
+       radius="3"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath132213">
+      <rect
+         style="fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:0.571;stroke-linecap:butt;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+         id="rect132215"
+         width="287.68512"
+         height="210.60834"
+         x="863.21667"
+         y="-287.08084"
+         rx="3.7875066"
+         ry="3.7875066" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1"
+     transform="translate(-151.08754,-256.02057)">
+    <rect
+       style="fill:#ff9f72;fill-opacity:1;stroke-width:1.32081;paint-order:stroke fill markers"
+       id="rect96837"
+       width="42.439907"
+       height="42.439907"
+       x="151.08754"
+       y="256.02057"
+       rx="6.6776075"
+       ry="6.6776075" />
+    <g
+       id="g97983"
+       transform="matrix(1.6211789,0,0,1.6211789,-38.570933,-205.95307)">
+      <circle
+         style="fill:none;fill-opacity:1;stroke:#14014d;stroke-width:1.52141;stroke-linecap:butt;stroke-dasharray:none;stroke-opacity:1;paint-order:normal"
+         id="path140567"
+         cx="-302.73215"
+         cy="-109.69317"
+         r="4.1408944"
+         transform="rotate(-135)" />
+      <path
+         style="fill:none;fill-opacity:1;stroke:#14014d;stroke-width:0.843864;stroke-linecap:round;stroke-dasharray:none;stroke-opacity:1;paint-order:normal"
+         id="path179790"
+         sodipodi:type="arc"
+         sodipodi:cx="-264.02609"
+         sodipodi:cy="-184.30832"
+         sodipodi:rx="2.2967868"
+         sodipodi:ry="2.2967868"
+         sodipodi:start="0"
+         sodipodi:end="1.3089969"
+         sodipodi:open="true"
+         sodipodi:arc-type="arc"
+         d="m -261.72931,-184.30832 a 2.2967868,2.2967868 0 0 1 -1.70233,2.21853"
+         transform="rotate(-150)" />
+      <path
+         id="path54465"
+         style="fill:#14014d;fill-opacity:1;stroke:none;stroke-width:0.0828744;paint-order:stroke fill markers"
+         d="m 124.59463,292.66605 a 0.51998734,0.51998734 0 0 0 -0.34783,0.69634 l 2.42784,6.03488 -6.03487,-2.42789 a 0.51998122,0.51998122 0 0 0 -0.69634,0.34786 l -0.51447,1.91997 a 0.51998712,0.51998712 0 0 0 0.42914,0.64942 l 6.44028,0.91493 -5.12001,4.01239 a 0.5199807,0.5199807 0 0 0 -0.0469,0.77699 l 1.40553,1.4055 a 0.51998748,0.51998748 0 0 0 0.77697,-0.0469 l 4.01251,-5.12008 0.9148,6.44041 a 0.51998095,0.51998095 0 0 0 0.64941,0.42913 l 1.91999,-0.51446 a 0.51998734,0.51998734 0 0 0 0.34783,-0.69634 l -2.42785,-6.03498 6.03487,2.42789 a 0.51997996,0.51997996 0 0 0 0.69634,-0.34787 l 0.51446,-1.91996 a 0.51998867,0.51998867 0 0 0 -0.42913,-0.64943 l -6.44028,-0.91493 5.12,-4.01239 a 0.51998289,0.51998289 0 0 0 0.0469,-0.77699 l -1.40552,-1.4055 a 0.51998567,0.51998567 0 0 0 -0.77698,0.0469 l -4.01244,5.11994 -0.91485,-6.44018 a 0.51998095,0.51998095 0 0 0 -0.6494,-0.42912 z" />
+    </g>
+  </g>
+</svg>

@@ -165,10 +165,25 @@
         return `${sign}${sec}s`;
     }
 
+    // Ans gives the year a course starts in ("2025"): "25/26" (as on the landing page)
+    function academicYear(year) {
+        const m = String(year || "").trim().match(/^(\d{4})(?:\s*[-/]\s*\d{2,4})?$/);
+        if (!m) return String(year || "").trim();
+        const start = Number(m[1]);
+        return String(start % 100).padStart(2, "0") + "/" + String((start + 1) % 100).padStart(2, "0");
+    }
+
+    // "2IHA10 Formal Algorithm Analysis for Premaster 25/26" (the same label as on the landing page)
     function courseLabel(course) {
         if (!course) return "";
-        if (course.name) return [course.code, course.name].filter(Boolean).join(" ");
-        return [course.code, course.year].filter(Boolean).join(" ");
+        const year = academicYear(course.year);
+        const parts = [course.code, course.name].filter(Boolean);
+        if (parts.length === 0) return year ? "Course " + year : "";
+        // some course names already end with their year
+        if (year && !(course.name || "").includes(year) && !(course.name || "").includes(String(course.year))) {
+            parts.push(year);
+        }
+        return parts.join(" ");
     }
 
     // ---------------------------------------------------------------- rendering one snapshot

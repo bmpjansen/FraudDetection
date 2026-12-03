@@ -106,6 +106,13 @@ class AnsResponseFetcher:
             'Authorization': f"Bearer {api_key}"
         }
         self._response_cache = {}
+        # Optional, set by the caller (see src/dataviewer/retrieval.py):
+        #   control.checkpoint()  called before every request; blocks while paused, raises to stop
+        #   tracker               remembers which students were fetched completely, to resume later
+        self.control = None
+        self.tracker = None
+        # answers whose history Ans returned empty (not counted as failed requests)
+        self.n_empty_histories = 0
         # Categories that indicate open-ended questions we want to analyze
         # These can be found at https://ans.app/api/docs/v2/swagger.yaml (ctrl+f "description: An open question" to jump to the relevant section)
         self.OPEN_QUESTION_CATEGORIES = {"open", "code"}
@@ -323,21 +330,25 @@ class AnsResponseFetcher:
 
     def _wait_if_required(self):
         """
-        Sleep til 'self.DELAY' time has passed since 'self.last_request_time'
+        Sleep til 'self.DELAY' time has passed since 'self.last_request_time'.
+        Called before every request, so this is also where a paused retrieval waits (see self.control).
         """
+        if self.control is not None:
+            self.control.checkpoint()
         time_diff = time.time() - self.last_request_time
         if time_diff < self.DELAY:
             time_to_sleep = self.DELAY - time_diff
             logger.debug(f"Sleeping for {time_to_sleep} seconds...")
             time.sleep(time_to_sleep)
 
-    def _get_relevant_questions(self, base_url: str, assignment_id: int) -> dict[int, str | None]:
+    def _get_relevant_questions(self, base_url: str, assignment_id: int) -> dict[int, str | None] | None:
         """
         Fetch all exercises and questions for an assignment and return a mapping of IDs to predefined answers.
 
         :param base_url: the base URL of the API
         :param assignment_id: the ID of the assignment to fetch questions for
-        :return: A dictionary mapping question IDs to their predefined_answer string (or None)
+        :return: A dictionary mapping question IDs to their predefined_answer string (or None),
+                 or None when the questions could not be fetched
         """
         interesting_questions = {}
         logger.info(
@@ -374,12 +385,14 @@ class AnsResponseFetcher:
         except Exception as e:
             logger.error(
                 f"Failed to pre-fetch question metadata for assignment {assignment_id}: {e}")
+            # Without the questions every answer would be skipped: report it instead of fetching nothing
+            return None
 
         return interesting_questions
 
-    def _get_history_count(self, base_url: str, response_id: int) -> int:
+    def _get_history_count(self, base_url: str, response_id: int) -> int | None:
         """
-        Checks the number of history entries for a response.
+        Checks the number of history entries for a response (None when the request failed).
         """
         try:
             url = f"{base_url}/logs/responses/{response_id}"
@@ -389,20 +402,29 @@ class AnsResponseFetcher:
         except Exception as e:
             logger.warning(
                 f"Failed to probe history for response {response_id}: {e}")
-            return 0
+            return None
 
-    def _filter_for_original(self, base_url: str, user_results: list[dict], relevant_questions: dict[int, str | None]) -> int | None:
+    def _filter_for_original(self, base_url: str, user_results: list[dict],
+                             relevant_questions: dict[int, str | None]) -> tuple[int | None, bool]:
         """
         Identifies the original result among a list of results for the same student.
+
+        In a peer-reviewed assignment Ans makes copies of a student's result (for the reviews); only the
+        original has the snapshot history. The first result with a response of at least 3 history entries
+        is taken as the original; if there is none, the one with the longest history (the first on a tie).
+
+        :return: Tuple (result_id, certain). *certain* is False when a request failed and no result had a
+                 history of at least 3 entries, so the chosen result may be a copy without history.
         """
 
         if not user_results:
-            return None
+            return None, True
         if len(user_results) == 1:
-            return user_results[0]["id"]
+            return user_results[0]["id"], True
 
         max_count = -1
         best_id = user_results[0]["id"]
+        certain = True
 
         for res in user_results:
             r_id = res["id"]
@@ -426,8 +448,11 @@ class AnsResponseFetcher:
                         for resp in responses:
                             count = self._get_history_count(
                                 base_url, resp["id"])
-                            
-                            print(f"History count for response {resp['id']} (question {q_id}): {count}")
+                            if count is None:
+                                certain = False
+                                continue
+
+                            logger.debug(f"History count for response {resp['id']} (question {q_id}): {count}")
                             if count > current_res_max:
                                 current_res_max = count
 
@@ -443,14 +468,16 @@ class AnsResponseFetcher:
 
                 # If this result is the original
                 if max_count >= 3:
-                    return r_id
+                    return r_id, True
 
             except Exception as e:
+                certain = False
                 logger.warning(f"Error filtering result {r_id}: {e}")
 
         logger.info(
-            f"      Selected result {best_id} for student (max history steps: {max_count if max_count != -1 else 'unknown'}).")
-        return best_id
+            f"      Selected result {best_id} for student (max history steps: {max_count if max_count != -1 else 'unknown'})"
+            f"{'' if certain else ', but a request failed, so it may be a copy'}.")
+        return best_id, certain
 
     def _fetch_and_write(self, url: str, path: str | Path, header: dict, ids: list, has_pages: bool = False,
                          get_ids: bool = True, interested_in: str = None,
@@ -636,6 +663,9 @@ class AnsResponseFetcher:
                 report("questions", assignment_id=assignment_id)
                 relevant_questions = self._get_relevant_questions(
                     base_url, assignment_id)
+                if relevant_questions is None:
+                    failed.append(f"{assignment_id} -> the questions of the assignment")
+                    continue
 
                 url = f"{base_url}/assignments/{assignment_id}/results"
                 # Fetch full result objects to allow grouping by user_id
@@ -647,137 +677,200 @@ class AnsResponseFetcher:
                     continue
                 logger.info(f"Retrieved assignment {assignment_id}.")
 
-                # Group results by user_id to detect peer-review duplicates
-                results_by_user = {}
+                # Group results by student, to detect peer-review duplicates. Results without a user id
+                # are never grouped together: each of them is a student of its own.
+                results_by_user: dict[str, list[dict]] = {}
                 for res in results:
                     u_id = res.get("user_id")
-                    if u_id not in results_by_user:
-                        results_by_user[u_id] = []
-                    results_by_user[u_id].append(res)
+                    student_key = f"user {u_id}" if u_id is not None else f"result {res.get('id')}"
+                    results_by_user.setdefault(student_key, []).append(res)
 
-                result_ids = []
-                for u_id, user_results in results_by_user.items():
-                    if len(user_results) == 1:
-                        result_ids.append(user_results[0]["id"])
-                    else:
-                        logger.info(
-                            f"Student {u_id} has {len(user_results)} results. Filtering for original work...")
-                        best_res_id = self._filter_for_original(
-                            base_url, user_results, relevant_questions)
-                        if best_res_id:
-                            result_ids.append(best_res_id)
+                n_copies = sum(len(user_results) - 1 for user_results in results_by_user.values())
+                logger.info(f"Assignment {assignment_id} has {len(results_by_user)} students"
+                            f"{f' and {n_copies} copies of their results (peer review)' if n_copies else ''}.")
+                # Report the number of students right away. In a peer-reviewed assignment finding each
+                # student's original result takes several requests per student; doing that per student
+                # (below) instead of for all students up front keeps the progress moving.
+                report("results", assignment_id=assignment_id, total=len(results_by_user))
 
-                logger.info(
-                    f"Retrieved and filtered {len(result_ids)} unique results for assignment {assignment_id}.")
-                report("results", assignment_id=assignment_id, total=len(result_ids))
-
-                for result_id in result_ids:
+                for student_key, user_results in results_by_user.items():
                     if stop_event.is_set():
                         break
-
-                    url = f"{base_url}/results/{result_id}"
-                    was_successful, submission_data, _, _, _, _ = self._fetch_and_write(url, self.result_path,
-                                                                                        self.request_header,
-                                                                                        [assignment_id,
-                                                                                         result_id],
-                                                                                        interested_in="submissions")
-
-                    if not was_successful:
-                        failed.append(submission_data)
-                        report("result_done", assignment_id=assignment_id, result_id=result_id)
-                        continue
-                    logger.info(f"   Retrieved result {result_id}.")
-
-                    # Collect all response paths for this (assignment_id, result_id) pair
-                    result_response_paths = []
-
-                    for submission in submission_data:
-                        if stop_event.is_set():
-                            break
-
-                        submission_id = submission["id"]
-                        current_question = submission.get("question_id", -1)
-                        current_exercise = submission.get("exercise_id", -1)
-
-                        # Filter: only process open-ended and code questions using pre-fetched metadata
-                        if current_question != -1 and current_question not in relevant_questions:
-                            logger.info(
-                                f"      Skipping submission {submission_id} - question {current_question} is not an open/code question.")
-                            continue
-
-                        url = f"{base_url}/submissions/{submission_id}"
-                        # responses will contain full response objects
-                        was_successful, responses, _, _, _, _ = (
-                            self._fetch_and_write(url,
-                                                  self.submission_path,
-                                                  self.request_header,
-                                                  [
-                                                      assignment_id,
-                                                      result_id,
-                                                      submission_id
-                                                  ],
-                                                  interested_in="responses")
-                        )
-                        response_path = self.base_response_path.joinpath(
-                            f"{assignment_id}/{current_exercise}/{current_question}")
-
-                        if not was_successful:
-                            failed.append(responses)
-                            continue
-                        logger.info(
-                            f"      Retrieved submission {submission_id}.")
-
-                        for response in responses:
-                            if stop_event.is_set():
-                                break
-
-                            response_id = response["id"]
-                            url = f"{base_url}/logs/responses/{response_id}"
-                            # Get the predefined answer for this question
-                            p_answer = relevant_questions.get(current_question)
-                            fetch_successful, resp_data, _, _, base_path, rel_path = self._fetch_and_write(url,
-                                                                                                           response_path,
-                                                                                                           self.request_header,
-                                                                                                           [assignment_id, result_id,
-                                                                                                            submission_id, response_id],
-                                                                                                           has_pages=False,
-                                                                                                           get_ids=False,
-                                                                                                           job_queue=None,  # Don't queue individually
-                                                                                                           should_queue=False,
-                                                                                                           should_write=True,
-                                                                                                           predefined_answer=p_answer)
-
-                            if not fetch_successful:
-                                failed.append(resp_data)
-                                continue
-                            # Store the path for batch processing
-                            if base_path is not None and rel_path is not None:
-                                result_response_paths.append({
-                                    'base_path': base_path,
-                                    'rel_file_path': rel_path
-                                })
-
-                            nr_responses_retrieved += 1
-                            logger.info(
-                                f"         Retrieved response {response_id}.")
-
-                    # Queue all responses for this (assignment_id, result_id) as a batch
-                    if result_response_paths and job_queue is not None:
-                        job_queue.put({
-                            'assignment_id': assignment_id,
-                            'result_id': result_id,
-                            'response_paths': result_response_paths
-                        })
-                        logger.info(
-                            f"   Queued batch of {len(result_response_paths)} responses for assignment {assignment_id}, result {result_id}.")
-                        report("batch_queued", assignment_id=assignment_id, result_id=result_id)
-                    report("result_done", assignment_id=assignment_id, result_id=result_id)
+                    try:
+                        nr_responses_retrieved += self._fetch_student(base_url, assignment_id, student_key,
+                                                                      user_results, relevant_questions,
+                                                                      job_queue, failed, stop_event, report)
+                    finally:
+                        # This student's answers are on disk now: do not keep the requests in memory
+                        self._response_cache.clear()
+                    report("result_done", assignment_id=assignment_id)
 
                 logger.info(f"--- Finished assignment {assignment_id} ---")
         except KeyboardInterrupt:
             logger.info("Interrupted!")
 
         return nr_responses_retrieved, failed
+
+    def _fetch_student(self, base_url: str, assignment_id: int, student_key: str, user_results: list[dict],
+                       relevant_questions: dict[int, str | None], job_queue: Queue | None, failed: list,
+                       stop_event: Event, report) -> int:
+        """
+        Fetch the answers of one student (all their open questions) and queue them for the edit distances.
+
+        :param student_key: "user <user id>" (or "result <result id>" for a result without a user id)
+        :param user_results: the student's results; more than one in a peer-reviewed assignment
+        :return: the number of responses retrieved
+        """
+        tracker = self.tracker
+
+        # Which of the student's results is the original (the same one as in an earlier attempt, if any)
+        result_id = None
+        certain = True
+        if tracker is not None:
+            known = tracker.selected(student_key)
+            if known is not None and any(r.get("id") == known for r in user_results):
+                result_id = known
+        if result_id is None:
+            if len(user_results) > 1:
+                logger.info(f"Student {student_key} has {len(user_results)} results. Filtering for original work...")
+            result_id, certain = self._filter_for_original(base_url, user_results, relevant_questions)
+            if result_id is None:
+                return 0
+            if not certain:
+                failed.append(f"{assignment_id} -> could not tell which result of {student_key} is the original "
+                              f"(a request failed); used result {result_id}")
+            elif tracker is not None:
+                tracker.select(student_key, result_id)
+
+        # Fetched completely in an earlier attempt: only hand the answers to the edit distance computation
+        # again (which skips them when their edit distances are on disk already).
+        if tracker is not None and certain:
+            paths = tracker.fetched(result_id)
+            if paths is not None:
+                if paths and job_queue is not None:
+                    job_queue.put({
+                        'assignment_id': assignment_id,
+                        'result_id': result_id,
+                        'response_paths': paths
+                    })
+                    report("batch_queued", assignment_id=assignment_id, result_id=result_id)
+                logger.info(f"   Result {result_id} was already fetched completely; not fetching it again.")
+                return len(paths)
+
+        # Whether every answer of this student was fetched (then the tracker remembers it)
+        complete = certain
+        nr_responses_retrieved = 0
+
+        url = f"{base_url}/results/{result_id}"
+        was_successful, submission_data, _, _, _, _ = self._fetch_and_write(url, self.result_path,
+                                                                            self.request_header,
+                                                                            [assignment_id,
+                                                                             result_id],
+                                                                            interested_in="submissions")
+
+        if not was_successful:
+            failed.append(submission_data)
+            return 0
+        logger.info(f"   Retrieved result {result_id}.")
+
+        # Collect all response paths for this (assignment_id, result_id) pair
+        result_response_paths = []
+
+        for submission in submission_data:
+            if stop_event.is_set():
+                complete = False
+                break
+
+            submission_id = submission["id"]
+            current_question = submission.get("question_id", -1)
+            current_exercise = submission.get("exercise_id", -1)
+
+            # Filter: only process open-ended and code questions using pre-fetched metadata
+            if current_question != -1 and current_question not in relevant_questions:
+                logger.info(
+                    f"      Skipping submission {submission_id} - question {current_question} is not an open/code question.")
+                continue
+
+            url = f"{base_url}/submissions/{submission_id}"
+            # responses will contain full response objects
+            was_successful, responses, _, _, _, _ = (
+                self._fetch_and_write(url,
+                                      self.submission_path,
+                                      self.request_header,
+                                      [
+                                          assignment_id,
+                                          result_id,
+                                          submission_id
+                                      ],
+                                      interested_in="responses")
+            )
+            response_path = self.base_response_path.joinpath(
+                f"{assignment_id}/{current_exercise}/{current_question}")
+
+            if not was_successful:
+                failed.append(responses)
+                complete = False
+                continue
+            logger.info(
+                f"      Retrieved submission {submission_id}.")
+
+            for response in responses:
+                if stop_event.is_set():
+                    complete = False
+                    break
+
+                response_id = response["id"]
+                url = f"{base_url}/logs/responses/{response_id}"
+                # Get the predefined answer for this question
+                p_answer = relevant_questions.get(current_question)
+                fetch_successful, resp_data, _, _, base_path, rel_path = self._fetch_and_write(url,
+                                                                                               response_path,
+                                                                                               self.request_header,
+                                                                                               [assignment_id, result_id,
+                                                                                                submission_id, response_id],
+                                                                                               has_pages=False,
+                                                                                               get_ids=False,
+                                                                                               job_queue=None,  # Don't queue individually
+                                                                                               should_queue=False,
+                                                                                               should_write=True,
+                                                                                               predefined_answer=p_answer)
+
+                if not fetch_successful:
+                    if resp_data == []:
+                        # Ans has no snapshots of this answer (an empty history): nothing to show, and
+                        # not a failed request. Fetching it again would give the same.
+                        self.n_empty_histories += 1
+                        logger.info(f"         Response {response_id} has no history in Ans; skipped.")
+                        continue
+                    failed.append(resp_data)
+                    complete = False
+                    continue
+                # Store the path for batch processing
+                if base_path is not None and rel_path is not None:
+                    result_response_paths.append({
+                        'base_path': base_path,
+                        'rel_file_path': rel_path
+                    })
+
+                nr_responses_retrieved += 1
+                logger.info(
+                    f"         Retrieved response {response_id}.")
+
+        # Queue all responses for this (assignment_id, result_id) as a batch
+        if result_response_paths and job_queue is not None:
+            job_queue.put({
+                'assignment_id': assignment_id,
+                'result_id': result_id,
+                'response_paths': result_response_paths
+            })
+            logger.info(
+                f"   Queued batch of {len(result_response_paths)} responses for assignment {assignment_id}, result {result_id}.")
+            report("batch_queued", assignment_id=assignment_id, result_id=result_id)
+
+        if complete and tracker is not None:
+            tracker.mark_fetched(result_id, result_response_paths)
+
+        return nr_responses_retrieved
 
     def _setup_output_dirs(self,
                            base_out_dir: Path | str,
@@ -859,7 +952,9 @@ class AnsResponseFetcher:
             base_out_dir: Path | str = "./out",
             paths: list[Path | str] | tuple[Path | str] = None,
             job_queue: Queue = None,
-            progress=None) -> tuple[int, list]:
+            progress=None,
+            control=None,
+            tracker=None) -> tuple[int, list]:
         """
         Query the 'base_url' endpoints for the all responses of the assignments in 'ids'
 
@@ -872,6 +967,9 @@ class AnsResponseFetcher:
                 Default: ['./other/assignments', './other/results', './other/submissions', '.']
         :param job_queue: The job queue to use
         :param progress: optional progress callback, see _main_loops
+        :param control: optional; control.checkpoint() is called before every request (pause / stop)
+        :param tracker: optional; remembers which students were fetched completely, so that fetching
+                        can resume where it stopped (see src/dataviewer/retrieval.py, _Progress)
         :return: (number of responses retrieved, list of failed requests)
         """
         if job_queue is None:
@@ -884,6 +982,8 @@ class AnsResponseFetcher:
             base_out_dir = (base_dir / base_out_dir).resolve()
 
         nr_responses_retrieved, failed = 0, []
+        self.control = control
+        self.tracker = tracker
         try:
             # setup directories
             self._setup_output_dirs(base_out_dir, paths, False)

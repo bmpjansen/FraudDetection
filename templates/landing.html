@@ -160,25 +160,35 @@
         </div>
         <p id="incomplete-name" class="incomplete-name"></p>
 
-        <!-- the first view: explanation + Try again -->
+        <!-- the first view: explanation + Resume -->
         <div id="incomplete-ask">
-            <p id="incomplete-text-fetch" class="incomplete-text">The program was closed before loading all of its
-                data from ANS. Try adding it again to load all student answers.</p>
+            <p id="incomplete-text-fetch" class="incomplete-text">The program was closed before all of its data was
+                loaded from ANS. Resume to continue where it left off: anything that may not have been loaded
+                completely is loaded again.</p>
             <p id="incomplete-text-compute" class="incomplete-text" hidden>All data was fetched from ANS, but the
-                program was closed while computing the edit distances. Click the button below to restart this
-                computation.</p>
+                program was closed while computing the edit distances. Resume to compute the ones that are still
+                missing.</p>
             <p id="incomplete-error" class="add-field-error" hidden></p>
             <div class="dialog-buttons">
-                <button id="incomplete-retry" class="add-button-small" type="button">Try again</button>
+                <button id="incomplete-retry" class="add-button-small" type="button">Resume</button>
             </div>
         </div>
 
-        <!-- shown instead when none of the remembered API keys works -->
-        <div id="incomplete-failed" hidden>
-            <p class="incomplete-text">The assignment could not be loaded using the previously supplied ANS key.
-                To add this assignment, add it as a new one from the homepage using a valid API key and
-                assignment ID <b id="incomplete-failed-id" class="id-chip"></b>.</p>
-        </div>
+        <!-- shown instead when no API key is stored, or none of the stored keys works -->
+        <form id="incomplete-key-form" class="add-form" novalidate autocomplete="off" hidden>
+            <p id="incomplete-key-text" class="incomplete-text"></p>
+            <div class="add-field">
+                <div class="add-label-row">
+                    <label for="incomplete-api-key" class="add-label">ANS API key</label>
+                </div>
+                <input id="incomplete-api-key" class="add-input" type="password" autocomplete="off" spellcheck="false"
+                       data-lpignore="true" data-1p-ignore aria-describedby="incomplete-api-key-error">
+                <p id="incomplete-api-key-error" class="add-field-error" hidden></p>
+            </div>
+            <div class="dialog-buttons">
+                <button id="incomplete-key-submit" class="add-button-small" type="submit">Resume</button>
+            </div>
+        </form>
     </dialog>
 
     <!-- Settings (the gear at the top right); see settings.js. Every change is saved right away. -->
@@ -197,16 +207,15 @@
 
                 <div class="setting">
                     <div class="setting-row">
-                        <div class="setting-label-row">
-                            <span id="set-remember-key-label" class="setting-label">Remember API key</span>
-                            <button class="help-button" type="button" aria-controls="set-remember-key-help" aria-expanded="false"
-                                    title="What does this do?"><svg class="icon" viewBox="0 0 15.00 15.00" aria-hidden="true"><path d="m 8.13,11.72 q 0.26,-0.26 0.26,-0.66 q 0,-0.39 -0.26,-0.66 q -0.27,-0.26 -0.66,-0.26 q -0.39,0 -0.66,0.26 q -0.26,0.27 -0.26,0.66 q 0,0.39 0.26,0.66 q 0.27,0.27 0.66,0.27 q 0.39,0 0.66,-0.27 z m -0.63,3.26 q -1.55,0 -2.92,-0.59 q -1.36,-0.59 -2.37,-1.60 q -1.01,-1.00 -1.60,-2.37 q -0.59,-1.37 -0.59,-2.92 q 0,-1.56 0.59,-2.92 q 0.59,-1.37 1.60,-2.37 q 1.01,-1.02 2.37,-1.60 q 1.37,-0.59 2.92,-0.59 q 1.55,0 2.92,0.59 q 1.37,0.59 2.37,1.60 q 1.01,1.01 1.60,2.37 q 0.59,1.36 0.59,2.92 q 0,1.56 -0.59,2.92 q -0.59,1.36 -1.60,2.37 q -1.01,1.01 -2.37,1.60 q -1.36,0.59 -2.92,0.59 z m 0,-1.49 q 2.51,0 4.25,-1.74 q 1.74,-1.73 1.73,-4.25 q 0,-2.52 -1.73,-4.25 q -1.73,-1.74 -4.25,-1.74 q -2.52,0 -4.25,1.74 q -1.72,1.73 -1.74,4.25 q -0.02,2.52 1.74,4.25 q 1.76,1.74 4.25,1.74 z m 0,-6.00 z m 0.07,-3.22 q 0.47,0 0.81,0.30 q 0.34,0.30 0.34,0.75 q 0,0.41 -0.25,0.72 q -0.25,0.31 -0.56,0.60 q -0.42,0.37 -0.75,0.82 q -0.32,0.45 -0.32,1.02 q 0,0.26 0.19,0.44 q 0.19,0.17 0.45,0.17 q 0.28,0 0.48,-0.18 q 0.19,-0.18 0.25,-0.47 q 0.07,-0.39 0.33,-0.70 q 0.26,-0.30 0.56,-0.59 q 0.43,-0.41 0.74,-0.90 q 0.30,-0.48 0.30,-1.08 q 0,-0.95 -0.78,-1.56 q -0.78,-0.61 -1.80,-0.60 q -0.71,0 -1.35,0.30 q -0.64,0.30 -0.98,0.92 q -0.13,0.22 -0.08,0.47 q 0.04,0.24 0.25,0.38 q 0.26,0.15 0.54,0.09 q 0.28,-0.06 0.47,-0.31 q 0.20,-0.28 0.50,-0.43 q 0.30,-0.15 0.64,-0.15 z"/></svg><span class="visually-hidden"> Help for Remember API key</span></button>
-                        </div>
-                        <button id="set-remember-key" class="switch" type="button" role="switch" aria-checked="true"
-                                aria-labelledby="set-remember-key-label"><span class="switch-knob"></span></button>
+                        <span id="set-remember-key-label" class="setting-label">Remember API key</span>
+                        <button id="set-remember-key" class="switch" type="button" role="switch" aria-checked="false"
+                                aria-labelledby="set-remember-key-label" aria-describedby="set-remember-key-description"><span class="switch-knob"></span></button>
                     </div>
-                    <p id="set-remember-key-help" class="setting-help" hidden>When turned on, your last used API key is
-                        stored on your PC. This way, you do not have to enter it each time you add a new assignment.</p>
+                    <p id="set-remember-key-description" class="setting-description setting-description-below">When
+                        turned on, your last used API key will be stored in plain text on your PC. This way, you do
+                        not have to enter it each time you add a new assignment. Note: anyone with access to your API
+                        key can access your students' data on ANS, so make your own judgment whether this option
+                        is safe for your PC.</p>
                 </div>
 
                 <div id="setting-reminder" class="setting setting-stacked">
@@ -288,8 +297,9 @@
     <!-- Turning "Remember API key" off while a key is stored -->
     <dialog id="forget-key-dialog" class="dialog" aria-labelledby="forget-key-title">
         <h2 id="forget-key-title" class="dialog-title">Are you sure?</h2>
-        <p>Your last used API key will be removed from your computer. You will have to enter it again when you add
-           a new assignment.</p>
+        <p>All API keys stored on your PC will be removed: your last used key, and the keys of assignments that
+           are still loading or incomplete. You will have to enter a key again when you add a new assignment or
+           continue loading an incomplete one.</p>
         <div class="dialog-buttons">
             <button id="forget-key-cancel" class="pill-button" type="button" autofocus>Cancel</button>
             <button id="forget-key-confirm" class="pill-button danger" type="button">Remove key</button>

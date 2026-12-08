@@ -65,6 +65,18 @@ independent of each other. The old endpoints in routes.py keep working for the c
 
     POST /api/reminders/snooze   {"assignments": [123, ...], "duration": "session" | "1_week" | "1_month"}
         Do not remind about these assignments for this run of the program, a week or a month.
+
+    GET /api/reports/pledge?assignment=<id>
+        What the report pop-up starts with: the remembered honor pledge and where it comes from ("source":
+        "assignment", "same_course", "other_iteration" or "other_course", see pledges.py) and whether a
+        remembered API key can be used ("has_api_key"; otherwise the pop-up asks for one).
+
+    POST /api/reports   {"assignment_id": 1, "user_id": 7, "result_id": 555, "pledge": "...",
+                         "remember_pledge": true, "api_key": "..." (optional)}
+        The PDF report of one flagged student (see report.py), as a download. The student's name and number
+        are asked from Ans with the given or remembered API key; when that does not work the report is
+        made without them and the header X-Report-Warning says why. 400 with "field": "api_key" when Ans
+        refuses the key, or no key is given and none is remembered.
 """
 import logging
 import os
@@ -72,9 +84,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from flask import Blueprint, jsonify, request
+from urllib.parse import quote
 
-from src.dataviewer import ans_keys, flags, responses, retrieval, settings, store
+from flask import Blueprint, Response, jsonify, request
+
+from src.dataviewer import ans_keys, flags, pledges, report, responses, retrieval, settings, store
 
 api_routes = Blueprint('api_routes', __name__)
 logger = logging.getLogger(__name__)
@@ -185,6 +199,7 @@ def delete_assignment(assignment_id: int):
 
     ans_keys.forget_assignment(assignment_id)
     settings.forget_assignment(assignment_id)
+    pledges.forget_assignment(assignment_id)
 
     # The old viewer keeps its own copy of the tree; rebuild it so it no longer points at deleted files.
     try:
@@ -383,3 +398,86 @@ def snooze_reminders():
     except ValueError as e:
         return _error(str(e), 400)
     return jsonify({"snoozed": ids}), 200
+
+
+def _course_of(assignment_id: int) -> dict | None:
+    try:
+        return store.get_scope_info(assignment_id)["course"]
+    except KeyError:
+        return None
+
+
+def _report_api_key(assignment_id: int) -> str | None:
+    # the key that loaded this assignment, else the last one Ans accepted (both only when remembered)
+    return ans_keys.for_assignment(assignment_id) or ans_keys.last_successful()
+
+
+@api_routes.route("/api/reports/pledge", methods=["GET"])
+def report_pledge():
+    try:
+        assignment_id = _optional_int("assignment")
+    except ValueError as e:
+        return _error(str(e), 400)
+    if assignment_id is None:
+        return _error("'assignment' is required", 400)
+    return jsonify({**pledges.get(assignment_id, _course_of(assignment_id)), "has_api_key": _report_api_key(assignment_id) is not None}), 200
+
+
+@api_routes.route("/api/reports", methods=["POST"])
+def make_report():
+    data = request.get_json(silent=True) or {}
+
+    def number(name):
+        value = data.get(name)
+        if value is None or value == "":
+            return None
+        if isinstance(value, bool) or not str(value).strip().isdigit():
+            raise ValueError(f"'{name}' should be a number")
+        return int(value)
+
+    try:
+        assignment_id = number("assignment_id")
+        user_id = number("user_id")
+        result_id = number("result_id")
+    except ValueError as e:
+        return _error(str(e), 400)
+    if assignment_id is None:
+        return _error("'assignment_id' is required", 400)
+
+    pledge = data.get("pledge")
+    pledge = pledge.strip() if isinstance(pledge, str) else ""
+    if len(pledge) > pledges.MAX_LENGTH:
+        return jsonify({"error": f"The pledge is too long (at most {pledges.MAX_LENGTH} characters).",
+                        "code": "invalid", "field": "pledge"}), 400
+
+    # Remember (or stop remembering) the pledge as asked, also when the report fails, so it is not lost
+    try:
+        if data.get("remember_pledge") and pledge:
+            pledges.remember(assignment_id, pledge, _course_of(assignment_id))
+        elif not data.get("remember_pledge"):
+            pledges.forget_assignment(assignment_id)
+    except Exception as e:
+        logger.warning(f"Could not update the remembered pledge of assignment {assignment_id}: {e}")
+
+    api_key = str(data.get("api_key") or "").strip() or _report_api_key(assignment_id)
+    if not api_key:
+        return jsonify({"error": "Enter your Ans API key, so the student's name and number can be looked up.",
+                        "code": "need_key", "field": "api_key"}), 400
+
+    try:
+        pdf, filename, student = report.generate(assignment_id, user_id, result_id, pledge or None, api_key)
+    except report.ReportError as e:
+        return jsonify(e.to_json()), e.status
+    except Exception as e:
+        logger.exception(e)
+        return _error(f"Could not make the report: {e}", 500)
+
+    ascii_name = filename.encode("ascii", "replace").decode("ascii").replace("?", "_")
+    response = Response(pdf, mimetype="application/pdf")
+    response.headers["Content-Disposition"] = (f'attachment; filename="{ascii_name}"; '
+                                               f"filename*=UTF-8''{quote(filename)}")
+    response.headers["Cache-Control"] = "no-store"
+    if student.problem:
+        # header values must be ASCII (latin-1): the messages are plain English
+        response.headers["X-Report-Warning"] = student.problem.encode("ascii", "replace").decode("ascii")
+    return response

@@ -92,6 +92,8 @@
     const PERSON_ICON = '<svg class="icon" viewBox="0 0 16.00 16.00" aria-hidden="true"><path d="m 5.17,6.83 q -1.17,-1.17 -1.17,-2.82 q 0,-1.65 1.17,-2.82 q 1.18,-1.17 2.82,-1.18 q 1.64,0 2.82,1.18 q 1.18,1.19 1.16,2.82 q -0.01,1.62 -1.16,2.82 q -1.14,1.19 -2.82,1.17 q -1.68,0 -2.82,-1.17 z m -5.17,7.17 l 0,-0.80 q 0,-0.85 0.44,-1.56 q 0.44,-0.70 1.16,-1.09 q 1.54,-0.78 3.14,-1.15 q 1.60,-0.38 3.25,-0.39 q 1.64,0 3.25,0.39 q 1.59,0.39 3.14,1.15 q 0.72,0.38 1.16,1.09 q 0.44,0.70 0.44,1.56 l 0,0.80 q 0,0.81 -0.59,1.40 q -0.58,0.59 -1.40,0.59 l -12.00,0 q -0.82,0 -1.40,-0.59 q -0.59,-0.58 -0.59,-1.40 z m 2.00,0 l 12.00,0 l 0,-0.80 q 0,-0.27 -0.13,-0.49 q -0.13,-0.22 -0.35,-0.35 q -1.35,-0.67 -2.72,-1.00 q -1.37,-0.32 -2.77,-0.34 q -1.40,0 -2.77,0.34 q -1.35,0.34 -2.72,1.00 q -0.21,0.13 -0.35,0.35 q -0.13,0.22 -0.13,0.49 z m 7.40,-8.59 q 0.59,-0.58 0.59,-1.40 q 0,-0.82 -0.59,-1.41 q -0.58,-0.58 -1.40,-0.58 q -0.82,0 -1.40,0.58 q -0.59,0.58 -0.59,1.41 q 0,0.81 0.59,1.40 q 0.58,0.58 1.40,0.58 q 0.82,0 1.40,-0.58 z m -1.40,-1.40 z m 0,10.00 z"/></svg>';
     const EXTERNAL_ICON = '<svg class="icon" viewBox="0 0 15.70 15.70" aria-hidden="true"><path d="m 1.74,15.70 q -0.72,0 -1.22,-0.51 q -0.50,-0.51 -0.51,-1.22 l 0,-12.21 q 0,-0.72 0.51,-1.22 q 0.51,-0.50 1.22,-0.51 l 5.23,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 l -5.23,0 l 0,12.21 l 12.21,0 l 0,-5.23 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,5.23 q 0,0.71 -0.51,1.22 q -0.51,0.51 -1.22,0.51 z m 12.21,-12.73 l -7.50,7.50 q -0.24,0.24 -0.61,0.24 q -0.36,0 -0.61,-0.24 q -0.24,-0.24 -0.23,-0.61 q 0,-0.36 0.24,-0.61 l 7.49,-7.50 l -2.26,0 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 q 0,-0.37 0.25,-0.61 q 0.25,-0.24 0.61,-0.25 l 4.36,0 q 0.37,0 0.61,0.25 q 0.24,0.25 0.25,0.61 l 0,4.36 q 0,0.36 -0.25,0.61 q -0.25,0.25 -0.61,0.25 q -0.36,0 -0.61,-0.25 q -0.25,-0.25 -0.25,-0.61 z"/></svg>';
     const BIN_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,21q-0.82,0-1.41-0.59T5,19V6Q4.58,6 4.29,5.71Q4,5.43 4,5T4.29,4.29T5,4H9Q9,3.57 9.29,3.29Q9.58,3 10,3h4q0.43,0 0.71,0.29T15,4h4q0.43,0 0.71,0.29T20,5T19.71,5.71T19,6V19q0,0.82-0.59,1.41T17,21H7ZM17,6H7V19H17V6ZM10.71,16.71Q11,16.43 11,16V9q0-0.43-0.29-0.71T10,8Q9.58,8 9.29,8.29T9,9v7q0,0.43 0.29,0.71Q9.58,17 10,17t0.71-0.29Zm4,0Q15,16.43 15,16V9q0-0.43-0.29-0.71T14,8T13.29,8.29T13,9v7q0,0.43 0.29,0.71T14,17t0.71-0.29ZM7,6V19V6Z"/></svg>';
+    // Material Symbols Rounded "description": the Generate report buttons in the flag list
+    const REPORT_ICON = '<svg class="icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M360-240h240q17 0 28.5-11.5T640-280q0-17-11.5-28.5T600-320H360q-17 0-28.5 11.5T320-280q0 17 11.5 28.5T360-240Zm0-160h240q17 0 28.5-11.5T640-440q0-17-11.5-28.5T600-480H360q-17 0-28.5 11.5T320-440q0 17 11.5 28.5T360-400ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h287q16 0 30.5 6t25.5 17l194 194q11 11 17 25.5t6 30.5v447q0 33-23.5 56.5T720-80H240Zm280-560v-160H240v640h480v-440H560q-17 0-28.5-11.5T520-640ZM240-800v200-200 640-640Z"/></svg>';
     // Not in the mockups
     // Material Symbols Rounded "arrow_drop_down": after a course name, turned to the right when the course is collapsed
     const TRIANGLE_ICON = '<svg class="icon course-triangle" viewBox="0 -960 960 960" aria-hidden="true"><path d="M459-381 314-526q-3-3-4.5-6.5T308-540q0-8 5.5-14t14.5-6h304q9 0 14.5 6t5.5 14q0 2-6 14L501-381q-5 5-10 7t-11 2q-6 0-11-2t-10-7Z"/></svg>';
@@ -667,7 +669,18 @@
         }
         open.append(svg(EXTERNAL_ICON));
 
-        item.append(who, view, open);
+        const report = el("button", "pill-button small fd-report-button");
+        report.type = "button";
+        report.append(svg(REPORT_ICON), document.createTextNode("Generate report"));
+        if (student.user_id != null || student.result_id != null) {
+            report.title = "Make a PDF report of this student's flagged answers";
+            report.addEventListener("click", function () { openReportDialog(student); });
+        } else {
+            report.disabled = true;
+            report.title = "It is not known which student this is";
+        }
+
+        item.append(who, view, open, report);
         return item;
     }
 
@@ -757,6 +770,227 @@
         // Flags changed in another tab since the list was loaded: refresh the badges.
         if (flagsShown && flagsShown.actual !== flagsShown.expected) load();
         flagsShown = null;
+    });
+
+    // ---------------------------------------------------------------- report of one flagged student
+
+    const reportDialog = document.getElementById("report-dialog");
+    const reportForm = document.getElementById("report-form");
+    const reportStudentId = document.getElementById("rd-student-id");
+    const reportPledge = document.getElementById("rd-pledge");
+    const reportPledgeNote = document.getElementById("rd-pledge-note");
+    const reportPledgeError = document.getElementById("rd-pledge-error");
+    const reportRemember = document.getElementById("rd-remember");
+    const reportKeyField = document.getElementById("rd-key-field");
+    const reportKey = document.getElementById("rd-api-key");
+    const reportKeyError = document.getElementById("rd-api-key-error");
+    const reportKeyReveal = document.getElementById("rd-api-key-reveal");
+    const reportStatus = document.getElementById("rd-status");
+    const reportSubmit = document.getElementById("rd-submit");
+
+    document.querySelector("#report-dialog .rd-student").prepend(svg(PERSON_ICON));
+
+    let reportFor = null;      // {student, assignment}: the student of the open report pop-up
+    let reportOpenCount = 0;   // the remembered pledge is only filled into the pop-up it was asked for
+    let reportBusy = false;
+    let reportPrefilled = "";  // the remembered pledge that was filled in for another assignment
+
+    // Under the pledge box when it was filled in with a pledge saved for another assignment (see pledges.py)
+    const PLEDGE_NOTES = {
+        same_course: "This pledge was saved for another assignment of the same course. " +
+            "Change or remove it if this assignment has a different one.",
+        other_iteration: "This pledge was saved for an assignment in a different iteration of the same course. " +
+            "Change or remove it if this assignment has a different one.",
+        other_course: "This pledge was saved for an assignment of a different course. " +
+            "Change or remove it if this assignment has a different one.",
+    };
+
+    function showReportStatus(message, kind) {
+        reportStatus.replaceChildren();
+        if (kind === "warning") reportStatus.append(svg(WARNING_ICON));
+        reportStatus.append(el("span", "", message || ""));
+        reportStatus.hidden = !message;
+        reportStatus.classList.toggle("error", kind === "error");
+        reportStatus.classList.toggle("warning", kind === "warning");
+    }
+
+    function setReportKeyError(message) {
+        reportKeyError.textContent = message || "";
+        reportKeyError.hidden = !message;
+        reportKey.classList.toggle("invalid", !!message);
+        if (message) reportKey.setAttribute("aria-invalid", "true"); else reportKey.removeAttribute("aria-invalid");
+    }
+
+    function setReportPledgeError(message) {
+        reportPledgeError.textContent = message || "";
+        reportPledgeError.hidden = !message;
+        reportPledge.classList.toggle("invalid", !!message);
+    }
+
+    function setReportKeyVisible(visible) {
+        reportKey.type = visible ? "text" : "password";
+        reportKeyReveal.setAttribute("aria-pressed", String(visible));
+        const label = visible ? "Hide the API key" : "Show the API key";
+        reportKeyReveal.title = label;
+        reportKeyReveal.querySelector(".visually-hidden").textContent = label;
+    }
+    reportKeyReveal.addEventListener("click", function () {
+        setReportKeyVisible(reportKey.type === "password");
+        reportKey.focus();
+    });
+
+    function setReportBusy(busy) {
+        reportBusy = busy;
+        reportSubmit.disabled = busy;
+        reportSubmit.classList.toggle("is-busy", busy);
+        if (busy) {
+            const spinner = svg(SPINNER_ICON);
+            spinner.classList.add("button-spinner");
+            reportSubmit.replaceChildren(spinner, document.createTextNode("Generating report…"));
+        } else {
+            reportSubmit.replaceChildren(document.createTextNode("Generate report"));
+        }
+    }
+
+    function openReportDialog(student) {
+        if (!flagsShown) return;
+        reportFor = {student: student, assignment: flagsShown.assignment};
+        reportStudentId.textContent = student.user_id != null ? String(student.user_id) : "result " + student.result_id;
+        reportPledge.value = "";
+        reportPrefilled = "";
+        reportPledgeNote.hidden = true;
+        reportRemember.checked = false;
+        reportKey.value = "";
+        setReportKeyVisible(false);
+        reportKeyField.hidden = true;
+        setReportKeyError(null);
+        setReportPledgeError(null);
+        showReportStatus(null);
+        setReportBusy(false);
+        reportDialog.showModal();
+        reportPledge.focus();
+
+        // the remembered pledge (of this assignment, or else the last one), and whether a key is remembered
+        const opened = ++reportOpenCount;
+        fetch("/api/reports/pledge?" + new URLSearchParams({assignment: reportFor.assignment}), {cache: "no-store"})
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (data) {
+                if (!data || opened !== reportOpenCount || !reportDialog.open) return;
+                reportKeyField.hidden = !!data.has_api_key;
+                if (data.pledge && !reportPledge.value) {
+                    reportPledge.value = data.pledge;
+                    reportRemember.checked = true;
+                    const note = PLEDGE_NOTES[data.source];
+                    if (note) {
+                        reportPrefilled = data.pledge;
+                        reportPledgeNote.textContent = note;
+                        reportPledgeNote.hidden = false;
+                    }
+                }
+            })
+            .catch(function () { /* the pop-up still works: the server says when it needs a key */ });
+    }
+
+    reportPledge.addEventListener("input", function () {
+        reportPledgeNote.hidden = !reportPrefilled || reportPledge.value !== reportPrefilled;
+        setReportPledgeError(null);
+    });
+
+    // The name of the downloaded file, from the server's Content-Disposition header
+    function downloadName(response) {
+        const header = response.headers.get("Content-Disposition") || "";
+        const utf8 = header.match(/filename\*=UTF-8''([^;]+)/i);
+        if (utf8) {
+            try { return decodeURIComponent(utf8[1]); } catch (e) { /* use the plain one */ }
+        }
+        const plain = header.match(/filename="([^"]+)"/i);
+        return plain ? plain[1] : "Report.pdf";
+    }
+
+    reportForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        if (reportBusy || !reportFor) return;
+        setReportKeyError(null);
+        setReportPledgeError(null);
+        showReportStatus(null);
+
+        const apiKey = reportKey.value.trim();
+        if (!reportKeyField.hidden && !apiKey) {
+            setReportKeyError("Fill in your Ans API key.");
+            reportKey.focus();
+            return;
+        }
+
+        const request = reportFor;
+        setReportBusy(true);
+        try {
+            const response = await fetch("/api/reports", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    assignment_id: request.assignment,
+                    user_id: request.student.user_id,
+                    result_id: request.student.result_id,
+                    pledge: reportPledge.value,
+                    remember_pledge: reportRemember.checked,
+                    api_key: apiKey || undefined,
+                }),
+            });
+            if (request !== reportFor || !reportDialog.open) return;   // closed meanwhile
+
+            if (!response.ok) {
+                const data = await response.json().catch(function () { return null; });
+                const message = (data && data.error) || ("The server answered " + response.status + ".");
+                if (data && data.field === "api_key") {
+                    reportKeyField.hidden = false;
+                    setReportKeyError(message);
+                    reportKey.focus();
+                } else if (data && data.field === "pledge") {
+                    setReportPledgeError(message);
+                    reportPledge.focus();
+                } else {
+                    showReportStatus("Could not generate the report: " + message, "error");
+                }
+                return;
+            }
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = downloadName(response);
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+
+            const warning = response.headers.get("X-Report-Warning");
+            if (warning) {
+                // the report was made, but without the name or number: say so instead of closing
+                showReportStatus("The report was downloaded. " + warning, "warning");
+                reportKeyField.hidden = false;
+                return;
+            }
+            reportDialog.close();
+        } catch (e) {
+            if (request === reportFor) showReportStatus("Could not generate the report (" + e.message + ").", "error");
+        } finally {
+            if (request === reportFor) setReportBusy(false);
+        }
+    });
+
+    document.getElementById("report-dialog-close").addEventListener("click", function () { reportDialog.close(); });
+    reportDialog.addEventListener("click", function (event) {
+        if (event.target !== reportDialog) return;
+        const box = reportDialog.getBoundingClientRect();
+        const inside = event.clientX >= box.left && event.clientX <= box.right &&
+            event.clientY >= box.top && event.clientY <= box.bottom;
+        if (!inside) reportDialog.close();
+    });
+    reportDialog.addEventListener("close", function () {
+        reportFor = null;
+        reportOpenCount += 1;
+        setReportBusy(false);
     });
 
     // Coming back to this page with the browser's Back button can show a stored copy: refresh the badges.

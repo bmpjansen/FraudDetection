@@ -475,7 +475,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
     display: grid;
     /* the last, empty column takes the rest of the width, so the messages (which span all columns) are
        as wide as the pop-up; the spacing between columns is a margin, so that column adds no gap */
-    grid-template-columns: max-content max-content max-content minmax(0, 1fr);
+    grid-template-columns: max-content max-content max-content max-content minmax(0, 1fr);
     row-gap: 9.5px;
     align-content: start;
     align-items: center;
@@ -484,6 +484,7 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .fd-row > :nth-child(1) { grid-column: 1; }
 .fd-row > :nth-child(2) { grid-column: 2; margin-left: 12px; justify-self: center; }
 .fd-row > :nth-child(3) { grid-column: 3; margin-left: 12px; justify-self: center; }
+.fd-row > :nth-child(4) { grid-column: 4; margin-left: 12px; justify-self: center; }
 .fd-list { margin: 0; padding: 0; list-style: none; }
 /* "Flagged answers" above the View answers buttons, "Open all in ANS" above the Open in ANS buttons */
 .fd-open-all-row > * { justify-self: center; margin-left: 12px; }
@@ -504,6 +505,11 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .fd-ans-button:hover, .fd-ans-button:focus-visible { background: var(--pill-hover); }
 #fd-open-all { font-weight: 700; }
 .fd-ans-button svg { width: 13px; height: 13px; }
+/* Generate report: as Open in ANS, with the "description" icon in front */
+.fd-report-button { height: 27px; gap: 4px; padding: 0 8.5px 0 6.5px; font-size: 12pt; background: var(--pill); }
+.fd-report-button:hover:not(:disabled), .fd-report-button:focus-visible { background: var(--pill-hover); }
+.fd-report-button svg { width: 17px; height: 17px; }
+.fd-report-button:disabled { opacity: .5; cursor: default; }
 
 .fd-status { flex: none; margin: 3.5px 0 7px; color: var(--grey); }
 .fd-status.error { color: var(--danger); }
@@ -524,6 +530,36 @@ body:not(.answer-page) .dialog .icon-button { border-radius: 7px; }
 .fd-flags { margin-left: 7px; }
 .fd-user svg { width: 15.5px; height: 15.5px; }
 .fd-user .flag-dot svg { width: 50%; height: auto; }
+
+/* ---------- Report pop-up (Generate report in the flag list) ---------- */
+
+.report-dialog { max-width: 520px; padding: 24px 23px 16px; }
+.report-dialog .fd-header { margin-bottom: 14px; align-items: flex-start; }
+.report-dialog .dialog-title { overflow-wrap: anywhere; }
+.report-dialog .dialog-close { margin-top: 1px; }
+/* the person icon and the Ans id, as in the flag list */
+.rd-student { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.rd-student svg { width: .8em; height: .8em; }
+.rd-intro { margin: 0 0 11px; line-height: 1.35; }
+.rd-pledge {
+    height: auto;
+    min-height: 120px;
+    max-height: 45vh;
+    padding: 6px 7px;
+    resize: vertical;
+    font-family: Cambria, "Cambria Math", Georgia, serif;   /* as the answers */
+    font-size: 12pt;
+    line-height: 1.35;
+}
+.rd-note { margin: 5px 0 0; color: var(--grey); font-size: 10pt; line-height: 1.3; }
+.rd-remember { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; cursor: pointer; width: fit-content; }
+.rd-remember input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--navy); cursor: pointer; }
+.rd-key-field { margin: 16px 0 0; }
+.rd-key-field .rd-note { margin: 0 0 5px; }
+.report-form > .fd-status { margin: 14px 0 0; }
+.report-form .dialog-buttons { margin-top: 16px; }
+.rd-submit.is-busy { display: inline-flex; align-items: center; gap: 6px; cursor: progress; }
+.rd-submit:disabled.is-busy { opacity: 1; }
 
 /* ---------- Add assignment pop-up ---------- */
 

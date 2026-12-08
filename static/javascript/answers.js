@@ -206,42 +206,32 @@
         return fragment;
     }
 
-    // Text with its phrases coloured: a factor of length 0 is one newly typed character,
-    // a factor of length k > 0 is a phrase of k characters copied from earlier text.
+    // Text with its phrases coloured: a factor of length k > 0 is a phrase of k characters copied from
+    // earlier text, a factor of length 0 is one new character. Every factor gets the next of the three
+    // colours, so each colour change marks the start of a new piece (as in the PDF reports, report.py).
     // The lengths count Unicode characters (Python), not JavaScript string units: an emoji such as 👍 is
     // one character but two string units, so the text is split into characters first.
     function highlightedFragment(text, factorization) {
         const chars = Array.from(text);
         const fragment = document.createDocumentFragment();
-        let i = 0, colour = 0, newRun = "";
+        let i = 0, colour = 0;
 
-        const flushNew = () => {
-            if (!newRun) return;
+        const piece = (part) => {
             const span = document.createElement("span");
-            span.className = "hl-new";
-            span.textContent = newRun;
+            span.className = `hl-copy hl-${colour}`;
+            span.textContent = part;
             fragment.append(span);
-            newRun = "";
+            colour = (colour + 1) % 3;
         };
 
         for (const length of factorization) {
             if (i >= chars.length) break;
-            if (length === 0) {
-                newRun += chars[i];
-                i += 1;
-                continue;
-            }
-            flushNew();
-            const span = document.createElement("span");
-            span.className = `hl-copy hl-${colour}`;
-            span.textContent = chars.slice(i, i + length).join("");
-            fragment.append(span);
-            colour = (colour + 1) % 3;
-            i += length;
+            const n = Math.max(length, 1);   // 0 = one new character
+            piece(chars.slice(i, i + n).join(""));
+            i += n;
         }
-        // Should not happen, but never hide text: anything left over is shown as new
-        newRun += chars.slice(i).join("");
-        flushNew();
+        // Should not happen, but never hide text: anything left over gets a colour of its own
+        if (i < chars.length) piece(chars.slice(i).join(""));
         return fragment;
     }
 

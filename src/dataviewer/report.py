@@ -479,7 +479,7 @@ def build_pdf(assignment_id: int, student: Student, answers: list[dict], pledge:
         "value": ParagraphStyle("value", base, fontName=sans_bold),
         "cell": ParagraphStyle("cell", base, fontSize=9, leading=11.5),
         "cell_head": ParagraphStyle("cell_head", base, fontName=sans_bold, fontSize=9, leading=11.5),
-        "number": ParagraphStyle("number", base, fontName=sans_bold, fontSize=20.8, leading=22.5, alignment=TA_RIGHT),
+        "number": ParagraphStyle("number", base, fontName=sans_bold, fontSize=14, leading=22.5, alignment=TA_RIGHT),
         "number_label": ParagraphStyle("number_label", base, fontSize=7.5, leading=9, textColor=grey,
                                        alignment=TA_RIGHT, spaceBefore=2),
         "meta": ParagraphStyle("meta", base, fontSize=9.5, leading=12.5),
